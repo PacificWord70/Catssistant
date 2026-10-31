@@ -1,7 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import CatPortrait from '@/components/CatPortrait'
+import { buildExampleHousehold } from '@/lib/exampleHousehold'
+import { todayKey } from '@/lib/dateKeys'
 import {
   clearRect,
   cropRect,
@@ -125,30 +128,21 @@ const PERCHES: Perch[] = [
   },
 ]
 
-/* The cats on the tree — Heidi's drawings, one per page, each sitting on the
-   spot its page links from (see the PERCHES comment). Each has a second pose
-   shown while its label is hovered. A cat can reach past the drawing's edge —
-   Noodle lies above the top bed — so each carries its own box in the
-   artwork's coordinates rather than sharing the tree's canvas. */
-const CATS: {
-  href: string
-  name: string
-  rect: Rect
-  hoverRect: Rect
-  /**
-   * Lies *in* its perch: the cat is drawn behind the tree so the bowl or sling
-   * covers its body, and these parts are drawn again in front of it — a tail
-   * draped over the edge, a head resting on it. Each needs a `-head` or
-   * `-tail` image per pose, lifted from the drawing's own closed shapes.
-   */
-  inFront?: ('head' | 'tail')[]
-}[] = [
-  { href: '/cats', name: 'biscuit', rect: { x: 463, y: 414, w: 180, h: 180 }, hoverRect: { x: 450, y: 403, w: 193, h: 191 } },
-  { href: '/shopping', name: 'noodle', rect: { x: 456, y: -132, w: 231, h: 229 }, hoverRect: { x: 456, y: -132, w: 231, h: 229 } },
-  { href: '/schedule', name: 'miso', inFront: [], rect: { x: 179, y: 61, w: 155, h: 179 }, hoverRect: { x: 138, y: 61, w: 196, h: 179 } },
-  { href: '/health', name: 'pepper', inFront: ['tail'], rect: { x: 36, y: 514, w: 204, h: 147 }, hoverRect: { x: 36, y: 514, w: 203, h: 161 } },
-  { href: '/about', name: 'mochi', inFront: ['head', 'tail'], rect: { x: 323, y: 933, w: 222, h: 147 }, hoverRect: { x: 348, y: 933, w: 197, h: 153 } },
-  { href: '/resources', name: 'pickle', rect: { x: 678, y: 684, w: 94, h: 94 }, hoverRect: { x: 678, y: 680, w: 101, h: 98 } },
+/* The cats on the tree: the six example cats (lib/exampleHousehold.ts), one
+   per page, each on the spot its page links from (see the PERCHES comment).
+   They are the same painted portraits every cat without a photo gets, so the
+   tree shows the coats — a tabby, a tuxedo, a calico — rather than one tint.
+   Each box is square, in the artwork's coordinates; the portrait fits inside
+   with its feet on the box's floor (CatPortrait keeps a 9% margin under them),
+   so the floor is placed on the perch. A cat may reach past the drawing's
+   edge — Noodle stretches above the top bed — so boxes are not clipped. */
+const CATS: { href: string; name: string; box: Rect }[] = [
+  { href: '/cats', name: 'Biscuit', box: { x: 453, y: 412, w: 200, h: 200 } },
+  { href: '/shopping', name: 'Noodle', box: { x: 456, y: -112, w: 230, h: 230 } },
+  { href: '/schedule', name: 'Miso', box: { x: 161, y: 67, w: 190, h: 190 } },
+  { href: '/health', name: 'Pepper', box: { x: 38, y: 458, w: 200, h: 200 } },
+  { href: '/about', name: 'Mochi', box: { x: 319, y: 831, w: 230, h: 230 } },
+  { href: '/resources', name: 'Pickle', box: { x: 640, y: 613, w: 170, h: 170 } },
 ]
 
 /* The two toys hang free, so they are lifted out of the drawing and swung on
@@ -272,30 +266,32 @@ function useTreeLayers(): Layers | null {
 export default function CatTree() {
   const [hovered, setHovered] = useState<string | null>(null)
   const layers = useTreeLayers()
+  /* The example cats by name, built once: the tree only needs their coats and
+     ages, and building the household is cheap next to painting a portrait. */
+  const exampleCats = useMemo(() => {
+    const byName = new Map(buildExampleHousehold(todayKey()).cats.map(c => [c.name, c]))
+    return CATS.flatMap(cat => {
+      const data = byName.get(cat.name)
+      return data ? [{ ...cat, data }] : []
+    })
+  }, [])
 
-  /* Both poses are always in the page and swap by opacity, so hovering never
-     waits on a download. */
-  const renderCat = (cat: (typeof CATS)[number], part: 'whole' | 'head' | 'tail' = 'whole') => {
+  /* Hovering a label perks its cat up: a small lift and tilt from the feet,
+     in place of the second drawn pose the fixed cats had. */
+  const renderCat = (cat: (typeof exampleCats)[number]) => {
     const on = hovered === cat.href
-    const suffix = part === 'whole' ? '' : `-${part}`
     return (
-      <span key={`${cat.name}-${part}`} aria-hidden>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={`/images/cats/cat-${cat.name}${suffix}.png`}
-          alt=""
-          draggable={false}
-          className="select-none pointer-events-none"
-          style={{ ...boxStyle(cat.rect), opacity: on ? 0 : 1 }}
-        />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={`/images/cats/cat-${cat.name}-hover${suffix}.png`}
-          alt=""
-          draggable={false}
-          className="select-none pointer-events-none"
-          style={{ ...boxStyle(cat.hoverRect), opacity: on ? 1 : 0 }}
-        />
+      <span
+        key={cat.name}
+        aria-hidden
+        className="select-none pointer-events-none block transition-transform duration-300 ease-out"
+        style={{
+          ...boxStyle(cat.box),
+          transformOrigin: '50% 91%',
+          transform: on ? 'translateY(-2.5%) rotate(-4deg)' : 'none',
+        }}
+      >
+        <CatPortrait cat={cat.data} size="100%" decorative />
       </span>
     )
   }
@@ -346,8 +342,6 @@ export default function CatTree() {
             </div>
           ))}
 
-        {CATS.filter(cat => cat.inFront).map(cat => renderCat(cat))}
-
         <img
           src={layers?.base ?? SRC}
           alt="A hand-drawn cat tree"
@@ -385,10 +379,8 @@ export default function CatTree() {
             />
           ))}
 
-        {/* The cats, in front of the tree and its toys — except those that
-            lie in their perch, drawn before the tree above. */}
-        {CATS.filter(cat => !cat.inFront).map(cat => renderCat(cat))}
-        {CATS.flatMap(cat => (cat.inFront ?? []).map(part => renderCat(cat, part)))}
+        {/* The cats, in front of the tree and its toys. */}
+        {exampleCats.map(renderCat)}
 
         {layers && (
           <div

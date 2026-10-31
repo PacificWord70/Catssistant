@@ -14,8 +14,12 @@ import { PORTRAIT_REGIONS } from '@/lib/portraitRegions'
 
 interface Props {
   cat: Pick<Cat, 'name' | 'birthday' | 'breed' | 'energyLevel' | 'color' | 'pattern'>
-  /** Rendered width and height in CSS pixels. The drawing is fitted inside. */
-  size: number
+  /**
+   * Rendered width and height in CSS pixels, or '100%' to fill the parent —
+   * for a portrait that has to scale with a drawing it sits on, like the home
+   * tree. The drawing is fitted inside either way.
+   */
+  size: number | '100%'
   /**
    * The name is usually printed right beside the picture, in which case
    * reading it twice helps nobody; pass `true` to hide it from screen readers.
@@ -241,8 +245,8 @@ export default function CatPortrait({ cat, size, decorative = false, className =
           src={state.url}
           alt={decorative ? '' : cat.name}
           aria-hidden={decorative || undefined}
-          width={size}
-          height={size}
+          width={typeof size === 'number' ? size : undefined}
+          height={typeof size === 'number' ? size : undefined}
           decoding="async"
           // object-contain, never cover: the whole layer fits the square so no
           // pose loses an ear or a tail tip to the frame. A kitten sits in the

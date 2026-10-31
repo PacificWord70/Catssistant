@@ -77,7 +77,8 @@ hand-drawn work can be dropped in later. Files committed before this rule
 Three explicit exceptions carry a `.gitignore` negation, each of which must sit
 **after** the blanket `*.png` rule, since the last matching rule wins:
 `public/images/pets/*` (About page photos), `public/images/cat-tree.png` plus
-`public/images/cats/cat-*.png` (home page navigation), and
+`public/images/cats/cat-*.png` (the drawn tree cats, no longer shown since the
+tree switched to painted portraits on 2026-10-31; kept for now), and
 `public/images/portraits/*.png` (the portrait layers coloured in for cats
 without a photo).
 
@@ -273,8 +274,10 @@ empty one, because an empty hammock reads as a missing link.
 `safeImageSrc`, else `undefined`, and every caller (CatCard, the profile hero,
 `components/CatPicture.tsx` for chips) then renders `components/CatPortrait.tsx`
 instead: a portrait painted from the cat's own details, so the example cats
-and an owner's cats get the same treatment. The home page tree still uses
-`public/images/cats/`.
+and an owner's cats get the same treatment. The home page tree shows the
+six example cats' portraits the same way (`CatPortrait` with `size="100%"`
+in a box placed in the artwork's coordinates), so the coats read on the tree;
+hovering a label lifts and tilts its cat.
 
 `lib/portrait.ts` decides what to paint. Pose: kitten if the life stage is
 Kitten, otherwise `POSE_BY_ENERGY[effectiveEnergy(cat)]` — Low → lying,
