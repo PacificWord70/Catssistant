@@ -13,12 +13,18 @@ import { selectIsExample, selectIsExamplePreview } from '@/store/selectors'
  * Pages where the first-visit banner would be in the way. The home page has
  * its own buttons for the same two choices, and onboarding and Add Cat are
  * where "Add your first cat" leads — offering it again there is a link to
- * here. A preview is different: it shows everywhere, home included, because
- * the owner's own cats are out of sight until they exit, and the way out
- * has to be wherever they are.
+ * here. About, Resources, Breeds and Guides show no household at all, so a
+ * notice that the household is an example would be about nothing on the
+ * page. A preview is different: it shows everywhere, those pages and home
+ * included, because the owner's own cats are out of sight until they exit,
+ * and the way out has to be wherever they are.
  */
 function hiddenOn(pathname: string): boolean {
-  return pathname === '/' || pathname.startsWith('/onboarding') || pathname === '/cats/new'
+  return (
+    pathname === '/' ||
+    pathname === '/cats/new' ||
+    ['/onboarding', '/about', '/resources', '/breeds', '/guides'].some(p => pathname === p || pathname.startsWith(p + '/'))
+  )
 }
 
 const BUTTON =
