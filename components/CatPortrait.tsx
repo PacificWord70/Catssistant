@@ -47,7 +47,7 @@ const LAYER_DIR = '/images/portraits/'
    change, so without this a browser keeps serving the old lines from cache. */
 const LAYER_VERSION = 15
 
-interface PoseLayers {
+export interface PoseLayers {
   width: number
   height: number
   /** RGBA of the region map: R = region id, A = inside the cat. */
@@ -68,7 +68,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
-function loadLayers(pose: Pose): Promise<PoseLayers> {
+export function loadLayers(pose: Pose): Promise<PoseLayers> {
   let pending = layerCache.get(pose)
   if (!pending) {
     pending = (async () => {
@@ -151,7 +151,7 @@ async function paint(plan: PortraitPlan): Promise<string> {
 }
 
 /** The line layer in one flat colour, its alpha untouched. */
-function tintLines(layer: HTMLImageElement, colour: string): HTMLCanvasElement {
+export function tintLines(layer: HTMLImageElement, colour: string): HTMLCanvasElement {
   const c = document.createElement('canvas')
   c.width = layer.naturalWidth
   c.height = layer.naturalHeight
