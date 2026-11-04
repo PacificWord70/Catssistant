@@ -33,7 +33,7 @@ export const PORTRAIT_REGIONS: Record<Pose, Record<number, Part>> = {
   },
   'sit-tail-curl': {
     1: 'head', 2: 'leg', 3: 'leg', 4: 'bib', 5: 'tail', 6: 'tailTip',
-    7: 'earInner', 8: 'earInner', 9: 'haunch', 10: 'haunch', 11: 'earTipLeft',
+    7: 'earInner', 8: 'earInner', 9: 'haunch', 10: 'earTipLeft', 11: 'haunch',
     12: 'earTipRight', 13: 'paw', 14: 'paw', 15: 'paw', 16: 'paw',
   },
   'stretch-up': {
