@@ -1,10 +1,20 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import CatPortrait from '@/components/CatPortrait'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { loadLayers, tintLines, type PoseLayers } from '@/components/CatPortrait'
 import { buildExampleHousehold } from '@/lib/exampleHousehold'
 import { todayKey } from '@/lib/dateKeys'
+import { portraitPlan, type Pose } from '@/lib/portrait'
+import { PORTRAIT_REGIONS, type Part as PortraitPart } from '@/lib/portraitRegions'
+import {
+  fillRegionGaps,
+  frameTones,
+  hexToRgb,
+  keepInnerLines,
+  recolourFrame,
+  type Rgb,
+} from '@/lib/treeCatPaint'
 import {
   clearRect,
   cropRect,
@@ -128,22 +138,101 @@ const PERCHES: Perch[] = [
   },
 ]
 
-/* The cats on the tree: the six example cats (lib/exampleHousehold.ts), one
-   per page, each on the spot its page links from (see the PERCHES comment).
-   They are the same painted portraits every cat without a photo gets, so the
-   tree shows the coats — a tabby, a tuxedo, a calico — rather than one tint.
-   Each box is square, in the artwork's coordinates; the portrait fits inside
-   with its feet on the box's floor (CatPortrait keeps a 9% margin under them),
-   so the floor is placed on the perch. A cat may reach past the drawing's
-   edge — Noodle stretches above the top bed — so boxes are not clipped. */
-const CATS: { href: string; name: string; box: Rect }[] = [
-  { href: '/cats', name: 'Biscuit', box: { x: 453, y: 412, w: 200, h: 200 } },
-  { href: '/shopping', name: 'Noodle', box: { x: 456, y: -112, w: 230, h: 230 } },
-  { href: '/schedule', name: 'Miso', box: { x: 161, y: 67, w: 190, h: 190 } },
-  { href: '/health', name: 'Pepper', box: { x: 38, y: 458, w: 200, h: 200 } },
-  { href: '/about', name: 'Mochi', box: { x: 319, y: 831, w: 230, h: 230 } },
-  { href: '/resources', name: 'Pickle', box: { x: 640, y: 613, w: 170, h: 170 } },
+/**
+ * Where a portrait pose's layers land on a tree frame that is the same drawing
+ * at another size: frame pixel = layer pixel × scale + (x, y), with the layer
+ * mirrored first when `flip` is set (x is then where the layer's left edge
+ * lands, its right edge being x − width × scale). Found by searching scale
+ * and offset for the closest fit between the two outlines, then checked by
+ * overlaying them.
+ */
+interface LayerFit {
+  pose: Pose
+  scale: number
+  x: number
+  y: number
+  flip?: boolean
+  /**
+   * Parts this frame draws differently from the pose — a tail moved for the
+   * tree. Their regions all take the `as` part's colour, and the inner lines
+   * that only divide them from each other (a tail-tip line) are left out, since
+   * on this frame they would cross the part in the wrong place.
+   */
+  redrawn?: { parts: PortraitPart[]; as: PortraitPart }
+}
+
+/* The cats on the tree — Heidi's drawings, one per page, each sitting on the
+   spot its page links from (see the PERCHES comment), and each one of the six
+   example cats (lib/exampleHousehold.ts), coloured by that cat's coat. Each
+   has a second pose shown while its label is hovered. A cat can reach past
+   the drawing's edge — Noodle lies above the top bed — so each carries its own
+   box in the artwork's coordinates rather than sharing the tree's canvas.
+
+   Every frame is recoloured in the same colours CatPortrait gives that cat on
+   My Cats. A patterned coat also needs her thin inner lines to know where the
+   bib, paws and tips are; `layers` points a frame at the portrait pose that is
+   the same drawing, whose inner lines and region map then do that:
+
+     Miso      rest sit-tail-curl, hover sit-tail-out
+     Pickle    rest sit-tail-out,  hover kitten
+     Biscuit   rest sit-tail-out (mirrored), hover kitten (mirrored)
+
+   Biscuit's resting tail is drawn lower than the portrait's, so on that frame
+   the tail is one colour with no tip line (see LayerFit.redrawn). */
+const CATS: {
+  href: string
+  name: string
+  rect: Rect
+  hoverRect: Rect
+  /**
+   * Lies *in* its perch: the cat is drawn behind the tree so the bowl or sling
+   * covers its body, and these parts are drawn again in front of it — a tail
+   * draped over the edge, a head resting on it. Each needs a `-head` or
+   * `-tail` image per pose, lifted from the drawing's own closed shapes.
+   */
+  inFront?: ('head' | 'tail')[]
+  layers?: { rest?: LayerFit; hover?: LayerFit }
+}[] = [
+  {
+    href: '/cats', name: 'Biscuit',
+    rect: { x: 463, y: 414, w: 180, h: 180 }, hoverRect: { x: 450, y: 403, w: 193, h: 191 },
+    layers: {
+      // Fitted on the head and body only: the tail is the one part redrawn.
+      rest: {
+        pose: 'sit-tail-out', scale: 0.436, x: 185.69, y: 10.28, flip: true,
+        redrawn: { parts: ['tail', 'tailTip'], as: 'tail' },
+      },
+      hover: { pose: 'kitten', scale: 1.015, x: 192.13, y: 4.09, flip: true },
+    },
+  },
+  { href: '/shopping', name: 'Noodle', rect: { x: 456, y: -132, w: 231, h: 229 }, hoverRect: { x: 456, y: -132, w: 231, h: 229 } },
+  {
+    href: '/schedule', name: 'Miso', inFront: [],
+    rect: { x: 179, y: 61, w: 155, h: 179 }, hoverRect: { x: 138, y: 61, w: 196, h: 179 },
+    layers: {
+      rest: { pose: 'sit-tail-curl', scale: 0.4388, x: 10.17, y: 9.17 },
+      hover: { pose: 'sit-tail-out', scale: 0.4377, x: 10.19, y: 9.19 },
+    },
+  },
+  { href: '/health', name: 'Pepper', inFront: ['tail'], rect: { x: 36, y: 514, w: 204, h: 147 }, hoverRect: { x: 36, y: 514, w: 203, h: 161 } },
+  { href: '/about', name: 'Mochi', inFront: ['head', 'tail'], rect: { x: 323, y: 933, w: 222, h: 147 }, hoverRect: { x: 348, y: 933, w: 197, h: 153 } },
+  {
+    href: '/resources', name: 'Pickle',
+    rect: { x: 678, y: 684, w: 94, h: 94 }, hoverRect: { x: 678, y: 680, w: 101, h: 98 },
+    layers: {
+      rest: { pose: 'sit-tail-out', scale: 0.185, x: 6.31, y: 14.01 },
+      hover: { pose: 'kitten', scale: 0.44, x: 8.68, y: 9.58 },
+    },
+  },
 ]
+
+type CatDef = (typeof CATS)[number]
+type Part = 'whole' | 'head' | 'tail'
+
+/** The file for one frame, or one in-front piece of it. */
+function frameFile(cat: CatDef, hover: boolean, part: Part): string {
+  return `/images/cats/cat-${cat.name.toLowerCase()}${hover ? '-hover' : ''}${part === 'whole' ? '' : `-${part}`}.png`
+}
 
 /* The two toys hang free, so they are lifted out of the drawing and swung on
    their strings. `rect` holds the string and ball and nothing else; `pivot` is
@@ -263,35 +352,219 @@ function useTreeLayers(): Layers | null {
   return layers
 }
 
+/**
+ * Paints one frame in its cat's coat. Her pixels are recoloured, never moved:
+ * see lib/treeCatPaint.ts. With a layer fit and a patterned coat, each fill
+ * pixel takes its part's colour from the pose's region map, and the pose's
+ * inner lines are laid over the fill in the line colour.
+ */
+async function loadFrame(src: string): Promise<{ canvas: HTMLCanvasElement; frame: ImageData }> {
+  const image = new Image()
+  image.src = src
+  await image.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = image.naturalWidth
+  canvas.height = image.naturalHeight
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  ctx.drawImage(image, 0, 0)
+  return { canvas, frame: ctx.getImageData(0, 0, canvas.width, canvas.height) }
+}
+
+function applyFit(ctx: CanvasRenderingContext2D, fit: LayerFit) {
+  ctx.setTransform(fit.flip ? -fit.scale : fit.scale, 0, 0, fit.scale, fit.x, fit.y)
+}
+
+/**
+ * The pose's inner lines placed on the frame: tinted, minus any that only
+ * divide redrawn parts, and kept inside the frame's own drawing so a line
+ * can never land on the page beside the cat.
+ */
+function innerLinesFor(
+  layers: PoseLayers,
+  fit: LayerFit,
+  colour: string,
+  frame: HTMLCanvasElement,
+): HTMLCanvasElement {
+  let lines = tintLines(layers.inner, colour)
+  const parts = PORTRAIT_REGIONS[fit.pose]
+  const leftOut = new Set(
+    Object.entries(parts)
+      .filter(([, part]) => fit.redrawn?.parts.includes(part))
+      .map(([id]) => Number(id)),
+  )
+  if (leftOut.size) {
+    const lctx = lines.getContext('2d', { willReadFrequently: true })!
+    const px = lctx.getImageData(0, 0, lines.width, lines.height)
+    const alpha = new Uint8Array(lines.width * lines.height)
+    const ids = new Uint8Array(alpha.length)
+    for (let p = 0; p < alpha.length; p++) {
+      alpha[p] = px.data[p * 4 + 3]
+      if (layers.regions[p * 4 + 3]) ids[p] = layers.regions[p * 4]
+    }
+    const keep = keepInnerLines(alpha, ids, leftOut, lines.width, lines.height)
+    for (let p = 0; p < alpha.length; p++) if (!keep[p]) px.data[p * 4 + 3] = 0
+    lctx.putImageData(px, 0, 0)
+  }
+
+  const out = document.createElement('canvas')
+  out.width = frame.width
+  out.height = frame.height
+  const octx = out.getContext('2d')!
+  applyFit(octx, fit)
+  octx.drawImage(lines, 0, 0)
+  octx.setTransform(1, 0, 0, 1, 0, 0)
+  octx.globalCompositeOperation = 'destination-in'
+  octx.drawImage(frame, 0, 0)
+  return out
+}
+
+/**
+ * `tones` are the line and fill colours read from the whole frame. An
+ * in-front piece is passed its frame's tones rather than reading its own: a
+ * thin tail is mostly outline, so on its own the outline would look like the
+ * fill and the two would swap.
+ */
+async function paintFrame(
+  src: string,
+  plan: ReturnType<typeof portraitPlan>,
+  fit: LayerFit | undefined,
+  tones: { fill: Rgb; line: Rgb },
+): Promise<string> {
+  const { canvas, frame } = await loadFrame(src)
+  const { width, height } = canvas
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  const art: Rgba = { data: frame.data, width, height }
+
+  const body = hexToRgb(plan.colours.body)
+  let fillAt: (pixel: number) => Rgb = () => body
+  const layers = fit && plan.showInner ? await loadLayers(fit.pose) : null
+
+  if (fit && layers) {
+    // The region map, nearest-neighbour onto the frame's grid so ids stay exact.
+    const map = document.createElement('canvas')
+    map.width = width
+    map.height = height
+    const mctx = map.getContext('2d', { willReadFrequently: true })!
+    const regionImg = new ImageData(new Uint8ClampedArray(layers.regions), layers.width, layers.height)
+    const source = document.createElement('canvas')
+    source.width = layers.width
+    source.height = layers.height
+    source.getContext('2d')!.putImageData(regionImg, 0, 0)
+    mctx.imageSmoothingEnabled = false
+    applyFit(mctx, fit)
+    mctx.drawImage(source, 0, 0)
+    const mapped = mctx.getImageData(0, 0, width, height).data
+
+    const ids = new Uint8Array(width * height)
+    const inside = new Uint8Array(width * height)
+    for (let p = 0; p < ids.length; p++) {
+      if (mapped[p * 4 + 3] > 0) ids[p] = mapped[p * 4]
+      if (art.data[p * 4 + 3] > 0) inside[p] = 1
+    }
+    const filled = fillRegionGaps(ids, inside, width, height)
+    const parts = PORTRAIT_REGIONS[fit.pose]
+    const byId: Rgb[] = []
+    const redrawn = fit.redrawn
+    for (const [id, part] of Object.entries(parts)) {
+      const as = redrawn?.parts.includes(part) ? redrawn.as : part
+      byId[Number(id)] = hexToRgb(plan.colours[as])
+    }
+    fillAt = p => byId[filled[p]] ?? body
+  }
+
+  recolourFrame(art, tones, hexToRgb(plan.line), fillAt)
+  ctx.putImageData(frame, 0, 0)
+
+  if (fit && layers) {
+    // The frame canvas still has the drawing's own alpha: recolouring never
+    // touches alpha, so it is the mask for where lines may go.
+    ctx.drawImage(innerLinesFor(layers, fit, plan.line, canvas), 0, 0)
+  }
+
+  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
+  if (!blob) throw new Error('Could not export tree cat')
+  return URL.createObjectURL(blob)
+}
+
+/**
+ * Every tree cat frame painted in its example cat's coat, by file path. Until
+ * they are ready — or if painting fails — the drawings show as exported, so
+ * nothing here is load-bearing for the nav.
+ */
+function useTreeCatFrames(): Record<string, string> | null {
+  const [frames, setFrames] = useState<Record<string, string> | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    let urls: string[] = []
+
+    ;(async () => {
+      const byName = new Map(buildExampleHousehold(todayKey()).cats.map(c => [c.name, c]))
+      const jobs: Promise<[string, string]>[] = []
+      for (const cat of CATS) {
+        const data = byName.get(cat.name)
+        if (!data) continue
+        const plan = portraitPlan(data)
+        for (const hover of [false, true]) {
+          const fit = hover ? cat.layers?.hover : cat.layers?.rest
+          const whole = frameFile(cat, hover, 'whole')
+          const { frame } = await loadFrame(whole)
+          const tones = frameTones({ data: frame.data, width: frame.width, height: frame.height })
+          for (const part of ['whole', ...(cat.inFront ?? [])] as Part[]) {
+            const src = frameFile(cat, hover, part)
+            // In-front pieces share their frame's canvas, so the same fit holds.
+            jobs.push(paintFrame(src, plan, fit, tones).then(url => [src, url]))
+          }
+        }
+      }
+      const painted = await Promise.all(jobs)
+      urls = painted.map(([, url]) => url)
+      if (cancelled) urls.forEach(URL.revokeObjectURL)
+      else setFrames(Object.fromEntries(painted))
+    })().catch(() => {
+      /* Leave the drawings as exported. */
+    })
+
+    return () => {
+      cancelled = true
+      urls.forEach(URL.revokeObjectURL)
+    }
+  }, [])
+
+  return frames
+}
+
 export default function CatTree() {
   const [hovered, setHovered] = useState<string | null>(null)
   const layers = useTreeLayers()
-  /* The example cats by name, built once: the tree only needs their coats and
-     ages, and building the household is cheap next to painting a portrait. */
-  const exampleCats = useMemo(() => {
-    const byName = new Map(buildExampleHousehold(todayKey()).cats.map(c => [c.name, c]))
-    return CATS.flatMap(cat => {
-      const data = byName.get(cat.name)
-      return data ? [{ ...cat, data }] : []
-    })
-  }, [])
+  const frames = useTreeCatFrames()
 
-  /* Hovering a label perks its cat up: a small lift and tilt from the feet,
-     in place of the second drawn pose the fixed cats had. */
-  const renderCat = (cat: (typeof exampleCats)[number]) => {
+  /* Both poses are always in the page and swap by opacity, so hovering never
+     waits on a download. */
+  const renderCat = (cat: CatDef, part: Part = 'whole') => {
     const on = hovered === cat.href
+    const src = (hover: boolean) => {
+      const file = frameFile(cat, hover, part)
+      return frames?.[file] ?? file
+    }
     return (
-      <span
-        key={cat.name}
-        aria-hidden
-        className="select-none pointer-events-none block transition-transform duration-300 ease-out"
-        style={{
-          ...boxStyle(cat.box),
-          transformOrigin: '50% 91%',
-          transform: on ? 'translateY(-2.5%) rotate(-4deg)' : 'none',
-        }}
-      >
-        <CatPortrait cat={cat.data} size="100%" decorative />
+      <span key={`${cat.name}-${part}`} aria-hidden>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src(false)}
+          alt=""
+          draggable={false}
+          className="select-none pointer-events-none"
+          style={{ ...boxStyle(cat.rect), opacity: on ? 0 : 1 }}
+        />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src(true)}
+          alt=""
+          draggable={false}
+          className="select-none pointer-events-none"
+          style={{ ...boxStyle(cat.hoverRect), opacity: on ? 1 : 0 }}
+        />
       </span>
     )
   }
@@ -342,6 +615,8 @@ export default function CatTree() {
             </div>
           ))}
 
+        {CATS.filter(cat => cat.inFront).map(cat => renderCat(cat))}
+
         <img
           src={layers?.base ?? SRC}
           alt="A hand-drawn cat tree"
@@ -379,8 +654,10 @@ export default function CatTree() {
             />
           ))}
 
-        {/* The cats, in front of the tree and its toys. */}
-        {exampleCats.map(renderCat)}
+        {/* The cats, in front of the tree and its toys — except those that
+            lie in their perch, drawn before the tree above. */}
+        {CATS.filter(cat => !cat.inFront).map(cat => renderCat(cat))}
+        {CATS.flatMap(cat => (cat.inFront ?? []).map(part => renderCat(cat, part)))}
 
         {layers && (
           <div

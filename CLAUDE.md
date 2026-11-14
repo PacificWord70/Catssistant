@@ -77,8 +77,8 @@ hand-drawn work can be dropped in later. Files committed before this rule
 Three explicit exceptions carry a `.gitignore` negation, each of which must sit
 **after** the blanket `*.png` rule, since the last matching rule wins:
 `public/images/pets/*` (About page photos), `public/images/cat-tree.png` plus
-`public/images/cats/cat-*.png` (the drawn tree cats, no longer shown since the
-tree switched to painted portraits on 2026-10-31; kept for now), and
+`public/images/cats/cat-*.png` (the drawn tree cats, two frames each, recoloured
+by coat on the home page), and
 `public/images/portraits/*.png` (the portrait layers coloured in for cats
 without a photo).
 
@@ -188,6 +188,7 @@ Catssistant/
 │   ├── photo.ts                # Photo type check + downscale/re-encode
 │   ├── safeUrl.ts              # safeImageSrc, telHref — guards for stored URLs
 │   ├── catTreeArt.ts           # Pixel work on the cat tree drawing
+│   ├── treeCatPaint.ts         # Recolours the drawn tree cats by coat
 │   ├── utils.ts                # catHumanAge, catAgeLabel, catAgeShort,
 │   │                           #   coatLabel, catLifeStage, catWeightLbs
 │   └── *.test.ts               # Vitest — logic tests live beside the code
@@ -274,10 +275,26 @@ empty one, because an empty hammock reads as a missing link.
 `safeImageSrc`, else `undefined`, and every caller (CatCard, the profile hero,
 `components/CatPicture.tsx` for chips) then renders `components/CatPortrait.tsx`
 instead: a portrait painted from the cat's own details, so the example cats
-and an owner's cats get the same treatment. The home page tree shows the
-six example cats' portraits the same way (`CatPortrait` with `size="100%"`
-in a box placed in the artwork's coordinates), so the coats read on the tree;
-hovering a label lifts and tilts its cat.
+and an owner's cats get the same treatment.
+
+The home page tree is the exception: it shows Heidi's own tree cat drawings
+(`public/images/cats/`), each with a rest and a hover frame drawn to fit its
+perch, and Mochi and Pepper's head or tail drawn again in front of the tree.
+The portraits are different drawings and do not sit on the perches — that was
+tried on 2026-10-31 and reverted. Each frame is recoloured in its example
+cat's coat by `lib/treeCatPaint.ts`, in the same colours `CatPortrait` uses
+on My Cats: every pixel's place between the frame's line and fill colours is
+kept and the two ends are swapped, so no line moves. In-front pieces use their
+whole frame's line and fill colours, since a thin tail is mostly outline.
+A patterned coat also needs inner part lines. A frame that is the same
+drawing as a portrait pose gets that pose's inner lines and region map through
+a `LayerFit` (scale, offset and optional mirror, found by fitting the outlines
+and checked by overlaying them): Miso is `sit-tail-curl` / `sit-tail-out`,
+Pickle `sit-tail-out` / `kitten`, Biscuit `sit-tail-out` / `kitten`, both
+mirrored. Biscuit's resting tail was redrawn lower for the tree, so that fit
+marks the tail as `redrawn`: the whole tail takes the tail colour and the
+tail-tip line is left out rather than drawn across it. Inner lines are always
+clipped to the frame's own drawing.
 
 `lib/portrait.ts` decides what to paint. Pose: kitten if the life stage is
 Kitten, otherwise `POSE_BY_ENERGY[effectiveEnergy(cat)]` — Low → lying,
