@@ -23,9 +23,8 @@ See: .planning/PROJECT.md (updated 2026-07-04)
 Phase: 2 of 2 — both phases of this milestone delivered
 Plan: n/a (delivered through quick tasks)
 Status: Milestone complete; next work is unplanned
-Last activity: 2026-10-30 — Food charts in grams, cups and calories from
-label facts on products, Health chart sizing and layout, drawn portraits
-tuned (line weight, black coat tone)
+Last activity: 2026-11-14 — Home tree cats back to the drawn two-frame
+cats, recoloured by coat
 
 Progress: [██████████] 100%
 
@@ -129,6 +128,7 @@ Elsewhere:
 | 260927-juc | Home page design trial: cat tree outline recoloured to cocoa, paper grain, contact shadow, callout labels with hover glow, swaying toys, editorial hero beside a headline. Callouts are a stand-in until Heidi's drawn cats land. | 2026-09-30 | 6e819aa | [260927-juc-home-page-design-elevation](./quick/260927-juc-home-page-design-elevation/) |
 | 261010-lx1 | Fixes from the full review: unreadable storage is backed up and never overwritten, quota errors surface, cat delete cascades, DST-proof month grid, local date keys, Next 16 searchParams, health page fixes, shared accessible Dialog, photo downscale (strips EXIF GPS), labels throughout, URL guards, Next 16.4.3, CSP/HSTS, accurate About page. | 2026-10-26 | 84f86c3 | [261010-lx1-fix-review-bugs-accessibility-security](./quick/261010-lx1-fix-review-bugs-accessibility-security/) |
 | 261027-ij6 | Self-serve batch: CI, Back up & restore with a newest-wins merge (Phase 2), updatedAt on every record, Schedule list view (Phase 1), per-cat Health cards, delete-cat, My Cats search, editable product names, lazy photos, Dialog focus fix for Safari. | 2026-10-26 | c34e9d3 | [261027-ij6-self-serve-batch-ci-export-import-list-v](./quick/261027-ij6-self-serve-batch-ci-export-import-list-v/) |
+| 261103-igi | Home tree cats: the drawn two-frame cats back on their perches (own rects, hover frame, in-front head/tail), recoloured by coat without moving a line; patterns from the matching portrait layers (Miso, Pickle, Biscuit, mirrored where drawn that way); sit-tail-curl region names fixed. | 2026-11-14 | 3f1f191 | [261103-igi-home-tree-drawn-cats-by-coat](./quick/261103-igi-home-tree-drawn-cats-by-coat/) |
 
 ## Deferred Items
 
