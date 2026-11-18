@@ -2,8 +2,8 @@
 gsd_state_version: '1.0'
 status: milestone-complete
 progress:
-  total_phases: 2
-  completed_phases: 2
+  total_phases: 5
+  completed_phases: 5
   total_plans: 0
   completed_plans: 0
   percent: 100
@@ -13,18 +13,19 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-07-04)
+See: .planning/PROJECT.md (updated 2026-11-17)
 
 **Core value:** Reliable daily care tracking plus a trustworthy central record for each cat
 **Current focus:** Accounts and a backend (vendor undecided), and the shared product catalog the food charts now depend on
 
 ## Current Position
 
-Phase: 2 of 2 — both phases of this milestone delivered
-Plan: n/a (delivered through quick tasks)
-Status: Milestone complete; next work is unplanned
-Last activity: 2026-11-14 — Home tree cats back to the drawn two-frame
-cats, recoloured by coat
+Phase: 5 of 5 — all delivered through quick tasks
+Plan: n/a
+Status: Milestone complete; next work is unplanned (see ROADMAP.md "Next")
+Last activity: 2026-11-17 — Roadmap, requirements and project reconciled
+with what has shipped: Health, My Items and the example household recorded
+as phases 3–5
 
 Progress: [██████████] 100%
 
@@ -108,12 +109,16 @@ Elsewhere:
 
 - CI now checks lint, typecheck, tests and the build on every push to main.
   `npm run build` passes locally as of 2026-10-26 (Next 16.4.3).
-- Two quick tasks have now landed a whole feature area (Health) that the roadmap
-  does not mention. Phase 1 is still unplanned. This should be reconciled before
-  more feature work.
+- Accounts and the shared catalog are blocked on the team's backend vendor
+  decision. Planning can proceed without it; building cannot.
 
-- Phase 2 planning must resolve DATA-03 (merge vs. overwrite vs. reject import conflict behavior) as an explicit, approved design decision before implementation begins — do not default to blind-overwrite.
-- Base64 photo storage may inflate export file size (flagged in codebase/CONCERNS.md and research/SUMMARY.md) — worth a concrete scoping decision during Phase 2 planning (e.g., exclude/separate photos from the JSON envelope).
+Resolved 2026-11-17, kept for the record:
+
+- The roadmap now records Health, My Items and the example household
+  (phases 3–5), which quick tasks had built without a roadmap entry.
+- DATA-03 was decided before Phase 2 shipped: merge, newest `updatedAt` wins.
+- Photo size in backups: photos are downscaled JPEG data URLs on upload
+  (`lib/photo.ts`), so they go in the backup as they are.
 
 ### Quick Tasks Completed
 
@@ -129,6 +134,7 @@ Elsewhere:
 | 261010-lx1 | Fixes from the full review: unreadable storage is backed up and never overwritten, quota errors surface, cat delete cascades, DST-proof month grid, local date keys, Next 16 searchParams, health page fixes, shared accessible Dialog, photo downscale (strips EXIF GPS), labels throughout, URL guards, Next 16.4.3, CSP/HSTS, accurate About page. | 2026-10-26 | 84f86c3 | [261010-lx1-fix-review-bugs-accessibility-security](./quick/261010-lx1-fix-review-bugs-accessibility-security/) |
 | 261027-ij6 | Self-serve batch: CI, Back up & restore with a newest-wins merge (Phase 2), updatedAt on every record, Schedule list view (Phase 1), per-cat Health cards, delete-cat, My Cats search, editable product names, lazy photos, Dialog focus fix for Safari. | 2026-10-26 | c34e9d3 | [261027-ij6-self-serve-batch-ci-export-import-list-v](./quick/261027-ij6-self-serve-batch-ci-export-import-list-v/) |
 | 261103-igi | Home tree cats: the drawn two-frame cats back on their perches (own rects, hover frame, in-front head/tail), recoloured by coat without moving a line; patterns from the matching portrait layers (Miso, Pickle, Biscuit, mirrored where drawn that way); sit-tail-curl region names fixed. | 2026-11-14 | 3f1f191 | [261103-igi-home-tree-drawn-cats-by-coat](./quick/261103-igi-home-tree-drawn-cats-by-coat/) |
+| 261117-jar | Roadmap, requirements and project reconciled with what has shipped: Health, My Items and the example household recorded as phases 3–5 with retroactive requirements; v2 adds the shared catalog and care actuals; stale blockers resolved. | 2026-11-17 | (docs only, this commit) | [261117-jar-reconcile-roadmap-with-what-is-built](./quick/261117-jar-reconcile-roadmap-with-what-is-built/) |
 
 ## Deferred Items
 
@@ -140,6 +146,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-04
-Stopped at: ROADMAP.md and STATE.md created; REQUIREMENTS.md traceability updated
+Last session: 2026-11-17
+Stopped at: Roadmap reconciled; next is food-chart prep ahead of the shared catalog, then planning accounts
 Resume file: None
