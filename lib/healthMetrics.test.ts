@@ -218,6 +218,17 @@ describe('metricsWithData', () => {
     expect(metricsWithData(metrics, ['c2']).map(m => m.id)).not.toContain('play')
   })
 
+  it('keeps a food chart when every cat is left off, so the reason is shown', () => {
+    const metrics = build([
+      event({
+        category: 'Feeding',
+        times: ['08:00'],
+        feedingAmounts: [{ catId: 'c1', amount: 0.5, unit: 'can', productId: 'bare' }],
+      }),
+    ])
+    expect(metricsWithData(metrics, ['c1']).map(m => m.id)).toContain('food-g')
+  })
+
   it('keeps a metric when any one of the chosen cats has data', () => {
     const metrics = build([event({ durationMinutes: 10, times: ['09:00'], catIds: ['c1'] })])
     expect(metricsWithData(metrics, ['c1', 'c2']).map(m => m.id)).toContain('play')

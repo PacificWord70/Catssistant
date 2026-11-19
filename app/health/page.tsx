@@ -479,7 +479,12 @@ export default function HealthPage() {
                   />
                 ) : (
                   <p className="text-center text-brand-brown/60 py-8">
-                    {range === 'all' ? 'Nothing recorded for the selected cats.' : 'Nothing recorded in this time range.'}
+                    {/* Every cat left off, not nothing recorded: the note below says why. */}
+                    {card.omitted.length > 0 && card.omitted.length === card.series.length
+                      ? 'None of the selected cats can be charted in this unit yet.'
+                      : range === 'all'
+                        ? 'Nothing recorded for the selected cats.'
+                        : 'Nothing recorded in this time range.'}
                   </p>
                 )}
                 {/* A cat the chart could not convert is named rather than

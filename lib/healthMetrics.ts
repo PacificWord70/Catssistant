@@ -234,5 +234,8 @@ export function buildMetrics(ctx: MetricContext): MetricDef[] {
 
 /** Metrics that have at least one point for at least one of the given cats. */
 export function metricsWithData(metrics: MetricDef[], catIds: string[]): MetricDef[] {
-  return metrics.filter(m => catIds.some(id => m.seriesFor(id).length > 0))
+  /* A cat left off with a reason counts: the data is there, it just cannot be
+     put in this unit yet. Dropping the chart would hide the one place that
+     says why, and offer to add feedings that already exist. */
+  return metrics.filter(m => catIds.some(id => m.seriesFor(id).length > 0 || m.omittedReason?.(id) !== undefined))
 }
