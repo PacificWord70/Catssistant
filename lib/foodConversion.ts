@@ -16,14 +16,22 @@ import { FeedingUnit } from '@/types/scheduleEvent'
 
 export type FoodChartUnit = 'cup' | 'g' | 'kcal'
 
+/**
+ * What would let a serving convert, so a chart that leaves a cat off can
+ * point straight at the fix: `label` — the product is missing a fact, fill
+ * it in; `product` — the meal names no product, choose one. Absent when
+ * nothing would help, as with a can on the cups chart.
+ */
+export type FoodFix = 'label' | 'product'
+
 export type Converted =
   | { ok: true; value: number; basis: 'exact' | 'label' }
-  | { ok: false; reason: string }
+  | { ok: false; reason: string; fix?: FoodFix }
 
 export const GRAMS_PER_OUNCE = 28.3495
 export const TABLESPOONS_PER_CUP = 16
 
-const cannot = (reason: string): Converted => ({ ok: false, reason })
+const cannot = (reason: string, fix?: FoodFix): Converted => (fix ? { ok: false, reason, fix } : { ok: false, reason })
 const exact = (value: number): Converted => ({ ok: true, value, basis: 'exact' })
 const label = (value: number): Converted => ({ ok: true, value, basis: 'label' })
 
@@ -41,14 +49,14 @@ export function toGrams(amount: number, unit: FeedingUnit, product: CatalogProdu
     case 'oz':
       return exact(amount * GRAMS_PER_OUNCE)
     case 'can':
-      if (!product) return cannot('fed by the can, with no product chosen to say what a can weighs')
-      if (!facts?.gramsPerCan) return cannot(`${productName(product)} has no can weight on its label facts`)
+      if (!product) return cannot('fed by the can, with no product chosen to say what a can weighs', 'product')
+      if (!facts?.gramsPerCan) return cannot(`${productName(product)} has no can weight on its label facts`, 'label')
       return label(amount * facts.gramsPerCan)
     case 'cup':
     case 'tbsp': {
       const cups = unit === 'tbsp' ? amount / TABLESPOONS_PER_CUP : amount
-      if (!product) return cannot('measured by the cup, with no product chosen to say what a cup weighs')
-      if (!facts?.gramsPerCup) return cannot(`${productName(product)} has no grams-per-cup on its label facts`)
+      if (!product) return cannot('measured by the cup, with no product chosen to say what a cup weighs', 'product')
+      if (!facts?.gramsPerCup) return cannot(`${productName(product)} has no grams-per-cup on its label facts`, 'label')
       return label(cups * facts.gramsPerCup)
     }
   }
@@ -71,8 +79,8 @@ export function toCups(amount: number, unit: FeedingUnit, product: CatalogProduc
     case 'g':
     case 'oz': {
       const grams = unit === 'oz' ? amount * GRAMS_PER_OUNCE : amount
-      if (!product) return cannot('weighed out, with no product chosen to say what a cup weighs')
-      if (!facts?.gramsPerCup) return cannot(`${productName(product)} has no grams-per-cup on its label facts`)
+      if (!product) return cannot('weighed out, with no product chosen to say what a cup weighs', 'product')
+      if (!facts?.gramsPerCup) return cannot(`${productName(product)} has no grams-per-cup on its label facts`, 'label')
       return label(grams / facts.gramsPerCup)
     }
   }
@@ -84,15 +92,15 @@ export function toCups(amount: number, unit: FeedingUnit, product: CatalogProduc
  * A can-fed cat with calories per can needs no weight at all.
  */
 export function toCalories(amount: number, unit: FeedingUnit, product: CatalogProduct | undefined): Converted {
-  if (!product) return cannot('no product chosen, so nothing says how many calories the food has')
+  if (!product) return cannot('no product chosen, so nothing says how many calories the food has', 'product')
   const kcal = product.food?.kcal
-  if (!kcal) return cannot(`${productName(product)} has no calories on its label facts`)
+  if (!kcal) return cannot(`${productName(product)} has no calories on its label facts`, 'label')
   switch (kcal.per) {
     case 'can': {
       if (unit === 'can') return label(amount * kcal.amount)
       const grams = toGrams(amount, unit, product)
       if (!grams.ok) return grams
-      if (!product.food?.gramsPerCan) return cannot(`${productName(product)} states calories per can but has no can weight`)
+      if (!product.food?.gramsPerCan) return cannot(`${productName(product)} states calories per can but has no can weight`, 'label')
       return label((grams.value / product.food.gramsPerCan) * kcal.amount)
     }
     case 'cup': {

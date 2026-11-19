@@ -53,7 +53,16 @@ export interface MetricDef {
    * product with no label facts. Undefined when everything charted.
    */
   omittedReason?(catId: string): string | undefined
+  /**
+   * Where to fix what kept this cat off the chart, when anything would: the
+   * product whose label facts are missing, or the feeding that names no
+   * product. Undefined when nothing would help (a can on the cups chart).
+   */
+  omittedFix?(catId: string): OmittedFix | undefined
 }
+
+/** A fix the owner can be sent straight to. See MetricDef.omittedFix. */
+export type OmittedFix = { kind: 'label'; productId: string } | { kind: 'product'; eventId: string }
 
 export interface MetricContext {
   cats: Cat[]
@@ -143,6 +152,7 @@ export function buildMetrics(ctx: MetricContext): MetricDef[] {
   const servings = (catId: string, unit: FoodChartUnit) => {
     const points: { date: string; value: number }[] = []
     let reason: string | undefined
+    let fix: OmittedFix | undefined
     for (const a of feedings) {
       for (const f of a.event.feedingAmounts ?? []) {
         if (f.catId !== catId) continue
@@ -151,10 +161,14 @@ export function buildMetrics(ctx: MetricContext): MetricDef[] {
         if (!Number.isFinite(f.amount) || f.amount <= 0) continue
         const converted = convertServing(f.amount, f.unit, f.productId ? productById.get(f.productId) : undefined, unit)
         if (converted.ok) points.push({ date: a.date, value: converted.value * Math.max(1, a.event.times.length) })
-        else reason ??= converted.reason
+        else if (reason === undefined) {
+          reason = converted.reason
+          if (converted.fix === 'label' && f.productId) fix = { kind: 'label', productId: f.productId }
+          else if (converted.fix === 'product') fix = { kind: 'product', eventId: a.event.id }
+        }
       }
     }
-    return { points, reason }
+    return { points, reason, fix }
   }
   for (const { unit, label } of anythingFed ? FOOD_CHART_UNITS : []) {
     metrics.push({
@@ -178,6 +192,7 @@ export function buildMetrics(ctx: MetricContext): MetricDef[] {
         return reason ? [] : perDay(points, `food-${unit}-${catId}`)
       },
       omittedReason: catId => servings(catId, unit).reason,
+      omittedFix: catId => servings(catId, unit).fix,
     })
   }
 

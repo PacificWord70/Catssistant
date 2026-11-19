@@ -137,6 +137,21 @@ describe('food metric', () => {
     expect(m.omittedReason!('c1')).toMatch(/Mystery/)
   })
 
+  it('points at the product to fill in when its label is missing a fact', () => {
+    const m = metric([feeding('can', 0.5, 'bare')], 'food-g')
+    expect(m.omittedFix!('c1')).toEqual({ kind: 'label', productId: 'bare' })
+  })
+
+  it('points at the feeding when the meal names no product', () => {
+    const m = metric([feeding('cup', 0.25, undefined)], 'food-g')
+    expect(m.omittedFix!('c1')).toEqual({ kind: 'product', eventId: 'f-cup-undefined-c1' })
+  })
+
+  it('offers no fix where none would help, like a can on the cups chart', () => {
+    const m = metric([feeding('can', 0.5, 'wet')], 'food-cup')
+    expect(m.omittedFix!('c1')).toBeUndefined()
+  })
+
   it('skips a serving whose amount is not a positive number instead of charting NaN', () => {
     const broken = event({
       category: 'Feeding',
