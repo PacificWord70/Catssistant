@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useState, useSyncExternalStore } from 'react'
+import { Suspense, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { persistScheduleEvent, removeScheduleEvent } from '@/store/scheduleSlice'
@@ -25,6 +25,7 @@ import ScheduleEventRow from '@/components/ScheduleEventRow'
 import ScheduleRoutineBlock from '@/components/ScheduleRoutineBlock'
 import SegmentedControl from '@/components/SegmentedControl'
 import HelpButton from '@/components/HelpButton'
+import { useHydrated } from '@/lib/useHydrated'
 import ScheduleEventForm from '@/components/ScheduleEventForm'
 import WeightLogForm from '@/components/WeightLogForm'
 import Reveal from '@/components/motion/Reveal'
@@ -73,20 +74,6 @@ export default function SchedulePage() {
       <SchedulePageContent />
     </Suspense>
   )
-}
-
-const noSubscribe = () => () => {}
-
-/**
- * False while React hydrates server HTML, true from then on. A Suspense
- * boundary hydrates after the rest of the page, by which time StoreProvider's
- * effect has already loaded the store — so without this the first client
- * render shows the schedule where the server sent nothing, and React throws
- * the tree away as a hydration mismatch. The server snapshot is what hydration
- * reads, so it matches; the switch to true needs no effect.
- */
-function useHydrated(): boolean {
-  return useSyncExternalStore(noSubscribe, () => true, () => false)
 }
 
 function SchedulePageContent() {
