@@ -23,9 +23,8 @@ See: .planning/PROJECT.md (updated 2026-11-17)
 Phase: 5 of 5 — all delivered through quick tasks
 Plan: n/a
 Status: Milestone complete; next work is unplanned (see ROADMAP.md "Next")
-Last activity: 2026-11-17 — Roadmap, requirements and project reconciled
-with what has shipped: Health, My Items and the example household recorded
-as phases 3–5
+Last activity: 2026-11-20 — Food charts link a left-off cat straight to the
+fix, and My Items marks foods missing label facts
 
 Progress: [██████████] 100%
 
@@ -90,9 +89,13 @@ Next up, agreed with Heidi 2026-10-27:
   Products record `source` and `review` for when owner-added entries need
   checking before joining it — nothing acts on those flags yet.
 - **Open for later:** a Calories chart is in but the kcal basis has no
-  per-cat daily target (deliberately — no health prescriptions); an owner
-  product that cannot convert shows only as "not on this chart", with no
-  link straight to the product to fill in its label.
+  per-cat daily target (deliberately — no health prescriptions).
+- **Food chart fixes: done 2026-11-20.** A cat left off a food chart links
+  straight to the fix — "Fill in its label" opens the food on My Items,
+  "Choose the food" opens the feeding on Schedule — and a chart where no cat
+  converts still shows, with the reasons, instead of disappearing. My Items
+  marks foods whose label is missing facts (`labelFactsGaps`), the same check
+  a shared catalog can use before accepting an owner's product for review.
 
 - **Old avatar system removed 2026-10-28.** The canvas cat-head avatars,
   `lib/avatar/` and `public/art-assets/` are gone; a cat without a photo now
@@ -135,6 +138,7 @@ Resolved 2026-11-17, kept for the record:
 | 261027-ij6 | Self-serve batch: CI, Back up & restore with a newest-wins merge (Phase 2), updatedAt on every record, Schedule list view (Phase 1), per-cat Health cards, delete-cat, My Cats search, editable product names, lazy photos, Dialog focus fix for Safari. | 2026-10-26 | c34e9d3 | [261027-ij6-self-serve-batch-ci-export-import-list-v](./quick/261027-ij6-self-serve-batch-ci-export-import-list-v/) |
 | 261103-igi | Home tree cats: the drawn two-frame cats back on their perches (own rects, hover frame, in-front head/tail), recoloured by coat without moving a line; patterns from the matching portrait layers (Miso, Pickle, Biscuit, mirrored where drawn that way); sit-tail-curl region names fixed. | 2026-11-14 | 3f1f191 | [261103-igi-home-tree-drawn-cats-by-coat](./quick/261103-igi-home-tree-drawn-cats-by-coat/) |
 | 261117-jar | Roadmap, requirements and project reconciled with what has shipped: Health, My Items and the example household recorded as phases 3–5 with retroactive requirements; v2 adds the shared catalog and care actuals; stale blockers resolved. | 2026-11-17 | (docs only, this commit) | [261117-jar-reconcile-roadmap-with-what-is-built](./quick/261117-jar-reconcile-roadmap-with-what-is-built/) |
+| 261119-jn9 | Food chart fixes ahead of the shared catalog: a cat left off a food chart links to the fix (the food's label on My Items, or the feeding on Schedule); charts where no cat converts still show; My Items marks foods missing label facts. | 2026-11-20 | de1e9f7 | [261119-jn9-food-chart-fixes-ahead-of-the-shared-catalog](./quick/261119-jn9-food-chart-fixes-ahead-of-the-shared-catalog/) |
 
 ## Deferred Items
 
@@ -146,6 +150,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-11-17
-Stopped at: Roadmap reconciled; next is food-chart prep ahead of the shared catalog, then planning accounts
+Last session: 2026-11-20
+Stopped at: Food chart fixes done; next is planning accounts and a backend
 Resume file: None

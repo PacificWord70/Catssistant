@@ -106,8 +106,9 @@ label facts needed to chart servings in grams, cups and calories.
 **Known gaps**:
   - The catalog is per household. The real source of label facts is a shared
     product catalog, which needs a backend (CATALOG-01, next).
-  - An owner's product that cannot be converted shows only as "not on this
-    chart", with no link straight to the product to fill in its label.
+  - ~~No link from "not on this chart" to the fix~~ — closed 2026-11-20: the
+    chart links to the food's label or the feeding, and My Items marks foods
+    missing label facts.
 
 ### Phase 5: Example Household & Drawn Cats
 **Goal**: A first-time visitor sees what the app does with real-looking data
