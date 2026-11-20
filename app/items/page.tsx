@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { persistHouseholdItem, removeHouseholdItem } from '@/store/itemsSlice'
 import {
@@ -14,6 +15,7 @@ import { CATEGORY_ORDER, PRODUCT_CATEGORIES } from '@/lib/itemAttributes'
 import { formatDateKey, todayKey } from '@/lib/dateKeys'
 import { errorMessage } from '@/lib/formErrors'
 import { labelFactsGaps } from '@/lib/foodFacts'
+import { useHydrated } from '@/lib/useHydrated'
 import ItemForm from '@/components/ItemForm'
 import HelpButton from '@/components/HelpButton'
 import Reveal from '@/components/motion/Reveal'
@@ -22,7 +24,28 @@ type CategoryFilter = 'all' | ProductCategory
 type StatusFilter = 'current' | 'past' | 'all'
 type SortBy = 'category' | 'name'
 
+/* useSearchParams needs a Suspense boundary; see lib/useHydrated for why the
+   content also waits for hydration. */
 export default function ItemsPage() {
+  return (
+    <Suspense fallback={null}>
+      <ItemsPageContent />
+    </Suspense>
+  )
+}
+
+/** The item to open for a product: the current one if there is one, else the latest. */
+function itemForProduct(items: HouseholdItem[], productId: string): HouseholdItem | undefined {
+  const using = items.filter(i => i.productId === productId)
+  const stamp = (i: HouseholdItem) => i.updatedAt ?? i.createdAt
+  return using.find(i => i.status === 'current') ?? using.sort((a, b) => stamp(b).localeCompare(stamp(a)))[0]
+}
+
+function ItemsPageContent() {
+  const hydrated = useHydrated()
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
   const dispatch = useAppDispatch()
   const cats = useAppSelector(selectAllCats)
   const products = useAppSelector(selectCatalog)
@@ -37,19 +60,40 @@ export default function ItemsPage() {
   /** Why the last "Mark past" didn't save. The button has no form of its own to show it in. */
   const [markPastError, setMarkPastError] = useState<string | null>(null)
 
-  if (!loaded) return null
+  /* A link from a Health chart — "Fill in its label" — names a product. Its
+     item's form opens once the store has it; the id is remembered so it opens
+     once, and leaves the URL when the form closes. A past item is opened too,
+     with the list widened so it is not hidden behind the Current filter. */
+  const linkedProduct = searchParams.get('product')
+  const [openedLink, setOpenedLink] = useState<string | null>(null)
+
+  if (!hydrated || !loaded) return null
+
+  if (linkedProduct && openedLink !== linkedProduct) {
+    setOpenedLink(linkedProduct)
+    const found = itemForProduct(items, linkedProduct)
+    if (found) {
+      setEditing(found)
+      if (found.status === 'past') setStatusFilter('all')
+    }
+  }
+
+  function closeEditor() {
+    setEditing(null)
+    if (linkedProduct) router.replace(pathname, { scroll: false })
+  }
 
   // No reload() any more. Dispatching updates the store, and every subscriber
   // re-renders on its own — that manual re-fetch after each write was exactly the
   // bookkeeping the store removes.
   function handleSave(item: HouseholdItem, newProduct?: CatalogProduct) {
     dispatch(persistHouseholdItem(item, newProduct))
-    setEditing(null)
+    closeEditor()
   }
 
   function handleDelete(id: string) {
     dispatch(removeHouseholdItem(id))
-    setEditing(null)
+    closeEditor()
   }
 
   function handleMarkPast(e: React.MouseEvent, item: HouseholdItem) {
@@ -247,7 +291,7 @@ export default function ItemsPage() {
           products={products}
           existing={editing === 'new' ? undefined : editing}
           onSave={handleSave}
-          onCancel={() => setEditing(null)}
+          onCancel={closeEditor}
           onDelete={editing !== 'new' ? () => handleDelete(editing.id) : undefined}
         />
       )}

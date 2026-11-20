@@ -122,7 +122,29 @@ function SchedulePageContent() {
 
   // No redirect for a household without cats: the example household fills
   // the store then, so the schedule always has someone to show.
+  /* A link straight to one event — Health's "Choose the food" for a meal
+     that names no product — opens its form once the store has it. The id is
+     remembered so the form opens once, and it leaves the URL when the form
+     closes, so Back and a reload behave. */
+  const linkedEvent = searchParams.get('event')
+  const [openedLink, setOpenedLink] = useState<string | null>(null)
+
   if (!hydrated || !loaded) return null
+
+  if (linkedEvent && openedLink !== linkedEvent) {
+    setOpenedLink(linkedEvent)
+    const found = events.find(e => e.id === linkedEvent)
+    if (found) setEditingEvent(found)
+  }
+
+  function closeEditor() {
+    setEditingEvent(null)
+    if (!linkedEvent) return
+    const params = new URLSearchParams(searchParams.toString())
+    params.delete('event')
+    const query = params.toString()
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+  }
 
   function handleWeightSave(record: HealthRecord) {
     dispatch(persistHealthRecord(record))
@@ -131,12 +153,12 @@ function SchedulePageContent() {
 
   function handleSave(event: ScheduleEvent) {
     dispatch(persistScheduleEvent(event))
-    setEditingEvent(null)
+    closeEditor()
   }
 
   function handleDelete(id: string) {
     dispatch(removeScheduleEvent(id))
-    setEditingEvent(null)
+    closeEditor()
   }
 
   function shiftMonth(offset: number) {
@@ -331,7 +353,7 @@ function SchedulePageContent() {
           existing={editingEvent === 'new' ? undefined : editingEvent}
           defaultDate={selectedDate}
           onSave={handleSave}
-          onCancel={() => setEditingEvent(null)}
+          onCancel={closeEditor}
           onDelete={editingEvent !== 'new' ? () => handleDelete(editingEvent.id) : undefined}
         />
       )}

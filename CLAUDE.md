@@ -169,6 +169,7 @@ Catssistant/
 │   ├── itemStorage.ts          # Household items
 │   ├── healthStorage.ts        # Health records
 │   ├── storageSafety.ts        # Shared read/write — unreadable data, quota errors
+│   ├── useHydrated.ts          # False during hydration — pages under Suspense need it
 │   ├── breeds.ts               # BREEDS array
 │   ├── catAttributes.ts        # Coat/energy/hunting/illness option lists
 │   ├── itemAttributes.ts       # Household item option lists

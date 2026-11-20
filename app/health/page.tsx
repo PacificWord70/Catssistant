@@ -26,7 +26,7 @@ import {
 import { CHART_RANGES, ChartRange, NamedSeries, catHealthSummary, chartRangeStart } from '@/lib/healthAnalysis'
 import { ChartMarker, MARKER_KINDS, MarkerKind, chartMarkers } from '@/lib/chartMarkers'
 import SegmentedControl from '@/components/SegmentedControl'
-import { buildMetrics, metricsWithData } from '@/lib/healthMetrics'
+import { OmittedFix, buildMetrics, metricsWithData } from '@/lib/healthMetrics'
 import { catLifeStage, catWeightLbs } from '@/lib/utils'
 import { HealthRecord } from '@/types/healthRecord'
 
@@ -36,6 +36,17 @@ const PICK_BTN =
   'px-2.5 py-1.5 rounded-xl border border-brand-tan/50 text-xs font-medium text-brand-brown/70 hover:bg-brand-tan/15 transition-colors disabled:opacity-40 disabled:cursor-not-allowed'
 
 const CARD = 'bg-white rounded-3xl shadow-soft border border-brand-tan/30 p-6'
+
+/**
+ * Where a "Not on this chart" fix lives: the food's own form on My Items, or
+ * the feeding on Schedule that needs a product chosen. Both pages open the
+ * form straight away from these links.
+ */
+function fixHref(fix: OmittedFix): string {
+  return fix.kind === 'label'
+    ? `/items?product=${encodeURIComponent(fix.productId)}`
+    : `/schedule?view=list&event=${encodeURIComponent(fix.eventId)}`
+}
 
 export default function HealthPage() {
   const dispatch = useAppDispatch()
@@ -140,8 +151,8 @@ export default function HealthPage() {
     selectable: boolean
     inRange: boolean
     place?: string
-    /** Cats left off this chart, and why, in the owner's terms. */
-    omitted: { name: string; reason: string }[]
+    /** Cats left off this chart, why in the owner's terms, and where to fix it. */
+    omitted: { name: string; reason: string; fix?: OmittedFix }[]
   }[] = shownMetrics.flatMap(m => {
     const metricSeries: NamedSeries[] = selectedCats.map(c => ({ id: c.id, label: c.name, points: m.seriesFor(c.id) }))
     /* Kittens get their own weight chart. A 2 lb kitten and a 13 lb adult
@@ -189,7 +200,7 @@ export default function HealthPage() {
         inRange: group.series.some(x => x.points.some(p => !span || (p.date >= span.from && p.date <= span.to))),
         omitted: selectedCats.flatMap(c => {
           const reason = m.omittedReason?.(c.id)
-          return reason ? [{ name: c.name, reason }] : []
+          return reason ? [{ name: c.name, reason, fix: m.omittedFix?.(c.id) }] : []
         }),
         /* The weight pair lives in the left column, kitten under adult, so the
            growth chart always reads as a footnote to the household's weight;
@@ -497,6 +508,17 @@ export default function HealthPage() {
                       <span key={o.name}>
                         {i > 0 && '; '}
                         {o.name} <span className="text-brand-brown/45">({o.reason})</span>
+                        {o.fix && (
+                          <>
+                            {' '}
+                            <Link
+                              href={fixHref(o.fix)}
+                              className="font-medium text-brand-orange hover:underline focus-visible:outline-none focus-visible:underline"
+                            >
+                              {o.fix.kind === 'label' ? 'Fill in its label' : 'Choose the food'}
+                            </Link>
+                          </>
+                        )}
                       </span>
                     ))}
                   </p>
