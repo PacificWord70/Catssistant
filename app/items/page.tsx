@@ -13,6 +13,7 @@ import { CatalogProduct, HouseholdItem, ProductCategory } from '@/types/item'
 import { CATEGORY_ORDER, PRODUCT_CATEGORIES } from '@/lib/itemAttributes'
 import { formatDateKey, todayKey } from '@/lib/dateKeys'
 import { errorMessage } from '@/lib/formErrors'
+import { labelFactsGaps } from '@/lib/foodFacts'
 import ItemForm from '@/components/ItemForm'
 import HelpButton from '@/components/HelpButton'
 import Reveal from '@/components/motion/Reveal'
@@ -202,6 +203,12 @@ export default function ItemsPage() {
                           </button>
                           {catNames(item.catIds) && (
                             <span className="block text-xs text-brand-brown/60">{catNames(item.catIds)}</span>
+                          )}
+                          {/* Flagged before a chart has to leave a cat off for it. */}
+                          {labelFactsGaps(product).length > 0 && (
+                            <span className="block text-xs text-brand-orange">
+                              Label missing: {labelFactsGaps(product).join(', ')}
+                            </span>
                           )}
                         </td>
                         <td className="px-4 py-3 text-brand-charcoal">{product.brand || '—'}</td>

@@ -69,3 +69,26 @@ export function migrateProduct(stored: CatalogProduct): CatalogProduct {
   }
   return { ...stored, food }
 }
+
+/**
+ * The label facts a food is still missing, in the owner's words, for the
+ * way it is usually served: a wet food by the can needs its can weight, a
+ * dry food by the cup its grams per cup, and either needs its calories. A
+ * food not yet marked wet or dry is missing that first, since it decides
+ * which weight matters. Empty when nothing is missing, and always empty for
+ * anything that is not food.
+ *
+ * It flags what to fill in before a chart has to leave a cat off. It is also
+ * the completeness check an owner's product should pass before it is offered
+ * to a shared catalog for review.
+ */
+export function labelFactsGaps(product: Pick<CatalogProduct, 'category' | 'food'>): string[] {
+  if (product.category !== 'Food') return []
+  const facts = product.food
+  const gaps: string[] = []
+  if (!facts?.form) gaps.push('wet or dry')
+  else if (facts.form === 'wet' && !facts.gramsPerCan) gaps.push('can weight')
+  else if (facts.form === 'dry' && !facts.gramsPerCup) gaps.push('grams per cup')
+  if (!facts?.kcal) gaps.push('calories')
+  return gaps
+}

@@ -3,7 +3,7 @@
 import { useId, useState, FormEvent } from 'react'
 import { Cat } from '@/types/cat'
 import { CaloriePer, CatalogProduct, FoodForm, HouseholdItem, ProductCategory, ItemStatus } from '@/types/item'
-import { foodFactsFromInput } from '@/lib/foodFacts'
+import { foodFactsFromInput, labelFactsGaps } from '@/lib/foodFacts'
 import { PRODUCT_CATEGORIES } from '@/lib/itemAttributes'
 import { DELETE_FALLBACK_MESSAGE, errorMessage } from '@/lib/formErrors'
 import Dialog, { ConfirmRequest } from '@/components/Dialog'
@@ -54,6 +54,10 @@ export default function ItemForm({ cats, products, existing, onSave, onCancel, o
 
   // Every field in one string, so "has anything changed?" is one comparison.
   // The first render's copy is the baseline; useState keeps only that one.
+  const missingFacts = labelFactsGaps({
+    category,
+    food: foodFactsFromInput({ form: foodForm, gramsPerCan, gramsPerCup, kcalAmount, kcalPer }),
+  })
   const snapshot = JSON.stringify([productMode, selectedProductId, name, brand, category, subCategory, foodForm, gramsPerCan, gramsPerCup, kcalAmount, kcalPer, status, dateStarted, dateEnded, catIds, notes])
   const [initialSnapshot] = useState(snapshot)
   const dirty = snapshot !== initialSnapshot
@@ -242,6 +246,10 @@ export default function ItemForm({ cats, products, existing, onSave, onCancel, o
           <p className="text-xs text-brand-brown/55 -mt-1">
             These let Health chart this food in grams and calories, whether a meal is written in cans, cups, grams or ounces.
           </p>
+          {/* Worked out from what is typed, so it shrinks as the label is filled in. */}
+          {missingFacts.length > 0 && (
+            <p className="text-xs text-brand-orange">Still missing: {missingFacts.join(', ')}</p>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label htmlFor={ids.foodForm} className={labelClass}>Form</label>

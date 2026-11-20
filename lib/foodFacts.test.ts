@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CatalogProduct } from '@/types/item'
-import { foodFactsFromInput, migrateProduct, normaliseFoodFacts } from '@/lib/foodFacts'
+import { foodFactsFromInput, labelFactsGaps, migrateProduct, normaliseFoodFacts } from '@/lib/foodFacts'
 
 describe('normaliseFoodFacts', () => {
   it('keeps positive numbers and known words', () => {
@@ -73,5 +73,27 @@ describe('migrateProduct', () => {
     const once = migrateProduct({ ...base, food: { gramsPerCup: 110, gramsPerCan: -1 } })
     expect(once.food).toEqual({ gramsPerCup: 110 })
     expect(migrateProduct(once)).toEqual(once)
+  })
+})
+
+describe('labelFactsGaps', () => {
+  const kcal = { amount: 3800, per: 'kg' as const }
+
+  it('asks for wet or dry first, and calories, when nothing is filled in', () => {
+    expect(labelFactsGaps({ category: 'Food' })).toEqual(['wet or dry', 'calories'])
+  })
+
+  it('wants a can weight for wet food and grams per cup for dry', () => {
+    expect(labelFactsGaps({ category: 'Food', food: { form: 'wet', kcal } })).toEqual(['can weight'])
+    expect(labelFactsGaps({ category: 'Food', food: { form: 'dry', kcal } })).toEqual(['grams per cup'])
+  })
+
+  it('is empty for a complete food', () => {
+    expect(labelFactsGaps({ category: 'Food', food: { form: 'wet', gramsPerCan: 85, kcal } })).toEqual([])
+    expect(labelFactsGaps({ category: 'Food', food: { form: 'dry', gramsPerCup: 110, kcal } })).toEqual([])
+  })
+
+  it('never flags anything that is not food', () => {
+    expect(labelFactsGaps({ category: 'Litter' })).toEqual([])
   })
 })
