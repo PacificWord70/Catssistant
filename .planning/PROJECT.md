@@ -27,7 +27,7 @@ Reliable daily care tracking plus a trustworthy central record for each cat. Eve
 
 Nothing is planned yet. The next candidates, from ROADMAP.md "Next":
 
-- [ ] Accounts and a backend (SYNC-01) — vendor still a team decision
+- [ ] Accounts and a backend (SYNC-01) — planned in `research/ACCOUNTS.md`; vendor still a team decision
 - [ ] Shared product catalog (CATALOG-01/02) — needs the backend
 - [ ] Record what actually happened on a care event (CARE-06)
 

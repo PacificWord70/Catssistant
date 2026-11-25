@@ -47,7 +47,7 @@ Deferred to a future milestone. Tracked but not yet planned.
 
 ### Accounts & Sync
 
-- **SYNC-01**: Optional account creation with cross-platform (web/iOS/Android) data sync — vendor undecided (Firebase, AWS, or an open-source option such as Supabase or PocketBase), to be decided by the team
+- **SYNC-01**: Optional account creation with cross-platform (web/iOS/Android) data sync — vendor undecided (Firebase, AWS, or an open-source option such as Supabase or PocketBase), to be decided by the team. Plan: `.planning/research/ACCOUNTS.md`
 - **SYNC-02**: Apple-native local/no-account path via SwiftData + CloudKit
 
 ### Product Catalog

@@ -151,11 +151,12 @@ Candidates for the next milestone, in the order they unblock each other.
 None is planned yet; each needs a phase plan before work starts.
 
 1. **Accounts and a backend** (SYNC-01) — sign-in and server storage for the
-   data that today lives in one browser. Blocked on a team decision: the
-   vendor (Firebase, AWS, or an open-source option such as Supabase or
-   PocketBase) is deliberately undecided. Planning can map the storage seam,
-   the data each collection needs on a server, and the privacy rules any
-   vendor must meet, without committing to one.
+   data that today lives in one browser. Planned in
+   `.planning/research/ACCOUNTS.md` (2026-11-25): the storage seam, the
+   privacy rules any vendor must meet, the decisions for the team, and three
+   stages. Stage 1 (async storage behind an adapter, tombstone deletes, a
+   household id on every record) is vendor-neutral and can start now; Stage 2
+   waits on the team's vendor decision.
 2. **Shared product catalog** (CATALOG-01, CATALOG-02) — one catalog of foods
    and their label facts for every household, with owner-added products
    reviewed before they join. Depends on 1.
