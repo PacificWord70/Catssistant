@@ -1,10 +1,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit'
 import { ScheduleEvent } from '@/types/scheduleEvent'
-import {
-  deleteScheduleEvent as removeFromStorage,
-  getScheduleEvents,
-  saveScheduleEvent as writeToStorage,
-} from '@/lib/storage'
+import { householdStore } from '@/lib/householdStore'
 import { refuseWhileExample } from '@/store/exampleSlice'
 import type { AppDispatch, RootState } from '@/store/types'
 
@@ -57,22 +53,22 @@ export default scheduleSlice.reducer
 // ─── Thunks ───────────────────────────────────────────────────────────────────
 
 export function loadScheduleEvents() {
-  return (dispatch: AppDispatch) => {
-    dispatch(scheduleEventsLoaded(getScheduleEvents()))
+  return async (dispatch: AppDispatch) => {
+    dispatch(scheduleEventsLoaded(await householdStore().scheduleEvents.list()))
   }
 }
 
 export function persistScheduleEvent(event: ScheduleEvent) {
-  return (dispatch: AppDispatch, getState: () => RootState) => {
+  return async (dispatch: AppDispatch, getState: () => RootState) => {
     refuseWhileExample(getState)
-    dispatch(scheduleEventSaved(writeToStorage(event)))
+    dispatch(scheduleEventSaved(await householdStore().scheduleEvents.save(event)))
   }
 }
 
 export function removeScheduleEvent(id: string) {
-  return (dispatch: AppDispatch, getState: () => RootState) => {
+  return async (dispatch: AppDispatch, getState: () => RootState) => {
     refuseWhileExample(getState)
-    removeFromStorage(id)
+    await householdStore().scheduleEvents.remove(id)
     dispatch(scheduleEventDeleted(id))
   }
 }

@@ -1,13 +1,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit'
 import { Cat } from '@/types/cat'
-import {
-  deleteCat as removeFromStorage,
-  getCats,
-  getScheduleEvents,
-  saveCat as writeToStorage,
-} from '@/lib/storage'
-import { getHealthRecords } from '@/lib/healthStorage'
-import { getCatalogProducts, getHouseholdItems } from '@/lib/itemStorage'
+import { householdStore } from '@/lib/householdStore'
 import { todayKey } from '@/lib/dateKeys'
 import { buildExampleHousehold, isExampleId } from '@/lib/exampleHousehold'
 import {
@@ -94,14 +87,15 @@ export default catsSlice.reducer
 // function that receives `dispatch`: it can do the side effect first, then
 // dispatch the plain action that updates state.
 //
-// The order is load-bearing: storage functions throw StorageWriteError when a
-// write did not happen, and because the dispatch comes after, a failed save
-// never reaches state. The UI catches the error and shows its message.
+// The order is load-bearing: the store rejects with StorageWriteError when a
+// write did not happen, and because the dispatch comes after the await, a
+// failed save never reaches state. Every thunk returns its promise, so the
+// form that dispatched it can await it, catch the error and show its message.
 
 /** Reads cats alone. The app itself loads through `loadHousehold` below. */
 export function loadCats() {
-  return (dispatch: AppDispatch) => {
-    dispatch(catsLoaded(getCats()))
+  return async (dispatch: AppDispatch) => {
+    dispatch(catsLoaded(await householdStore().cats.list()))
   }
 }
 
@@ -120,17 +114,26 @@ export function loadCats() {
  * mix the two, which is the one thing the example must never do.
  */
 export function loadHousehold() {
-  return (dispatch: AppDispatch) => {
-    const cats = getCats()
+  return async (dispatch: AppDispatch) => {
+    const store = householdStore()
+    const cats = await store.cats.list()
     if (cats.length === 0) {
       fillWithExample(dispatch, exampleShown())
       return
     }
+    // Everything is read before anything is dispatched, so no subscriber sees
+    // the owner's cats beside a schedule that has not arrived yet.
+    const [events, items, catalog, records] = await Promise.all([
+      store.scheduleEvents.list(),
+      store.householdItems.list(),
+      store.catalogProducts.list(),
+      store.healthRecords.list(),
+    ])
     dispatch(exampleEnded())
     dispatch(catsLoaded(cats))
-    dispatch(scheduleEventsLoaded(getScheduleEvents()))
-    dispatch(itemsLoaded({ items: getHouseholdItems(), catalog: getCatalogProducts() }))
-    dispatch(healthRecordsLoaded(getHealthRecords()))
+    dispatch(scheduleEventsLoaded(events))
+    dispatch(itemsLoaded({ items, catalog }))
+    dispatch(healthRecordsLoaded(records))
   }
 }
 
@@ -171,9 +174,7 @@ export function startExamplePreview() {
  * doubt.
  */
 export function endExamplePreview() {
-  return (dispatch: AppDispatch) => {
-    dispatch(loadHousehold())
-  }
+  return (dispatch: AppDispatch) => dispatch(loadHousehold())
 }
 
 /**
@@ -190,17 +191,17 @@ export function endExamplePreview() {
  * and the form keeps what was typed.
  */
 export function persistCat(cat: Cat) {
-  return (dispatch: AppDispatch, getState: () => RootState) => {
+  return async (dispatch: AppDispatch, getState: () => RootState) => {
     const { active, preview } = getState().example
     if (active) {
       if (preview || isExampleId(cat.id)) refuseWhileExample(getState)
-      writeToStorage(cat)
-      dispatch(loadHousehold())
+      await householdStore().cats.save(cat)
+      await dispatch(loadHousehold())
       return
     }
     // Storage stamps updatedAt, so state gets the copy storage kept, not the
     // one the form handed in.
-    dispatch(catSaved(writeToStorage(cat)))
+    dispatch(catSaved(await householdStore().cats.save(cat)))
   }
 }
 
@@ -214,13 +215,13 @@ export function persistCat(cat: Cat) {
  * again someone with no cats saved.
  */
 export function removeCat(id: string) {
-  return (dispatch: AppDispatch, getState: () => RootState) => {
+  return async (dispatch: AppDispatch, getState: () => RootState) => {
     refuseWhileExample(getState)
-    const { updatedEvents, deletedEventIds, deletedHealthRecordIds } = removeFromStorage(id)
+    const { updatedEvents, deletedEventIds, deletedHealthRecordIds } = await householdStore().cats.remove(id)
     dispatch(catDeleted(id))
     for (const event of updatedEvents) dispatch(scheduleEventSaved(event))
     for (const eventId of deletedEventIds) dispatch(scheduleEventDeleted(eventId))
     for (const recordId of deletedHealthRecordIds) dispatch(healthRecordDeleted(recordId))
-    if (getState().cats.items.length === 0) dispatch(loadHousehold())
+    if (getState().cats.items.length === 0) await dispatch(loadHousehold())
   }
 }

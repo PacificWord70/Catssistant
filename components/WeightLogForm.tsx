@@ -18,8 +18,8 @@ interface Props {
   record?: HealthRecord
   /** Dates that already have a reading, for whichever cat is chosen. */
   existingDatesFor: (catId: string) => string[]
-  onSave: (record: HealthRecord) => void
-  onDelete?: (id: string) => void
+  onSave: (record: HealthRecord) => void | Promise<void>
+  onDelete?: (id: string) => void | Promise<void>
   onClose: () => void
 }
 
@@ -71,6 +71,8 @@ export default function WeightLogForm({
   const [error, setError] = useState<WeightEntryError | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  /** True while a save is waiting on storage, so a second click cannot save twice. */
+  const [saving, setSaving] = useState(false)
 
   // The first render's values are the baseline for "has anything been typed?".
   const snapshot = JSON.stringify([catId, date, weight, notes])
@@ -105,8 +107,9 @@ export default function WeightLogForm({
     setError(null)
   }
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (saving) return
     const problem = validateWeightEntry({
       weight,
       unit,
@@ -124,11 +127,12 @@ export default function WeightLogForm({
       document.getElementById(problem.field === 'date' ? ids.date : ids.weight)?.focus()
       return
     }
-    // The page's handler writes to storage, which can throw — when the browser
+    // The page's handler writes to storage, which can fail — when the browser
     // is out of room, say. The form stays open with the reading intact and the
     // reason shown, rather than the save vanishing.
+    setSaving(true)
     try {
-      onSave({
+      await onSave({
         id: record?.id ?? newId(),
         catId: cat.id,
         date,
@@ -138,14 +142,16 @@ export default function WeightLogForm({
       })
     } catch (err) {
       setSaveError(errorMessage(err))
+    } finally {
+      setSaving(false)
     }
   }
 
-  function confirmDelete(id: string) {
+  async function confirmDelete(id: string) {
     if (!onDelete) return
     setSaveError(null)
     try {
-      onDelete(id)
+      await onDelete(id)
     } catch (err) {
       setConfirmingDelete(false)
       setSaveError(errorMessage(err, DELETE_FALLBACK_MESSAGE))
@@ -269,10 +275,11 @@ export default function WeightLogForm({
             </button>
             <button
               type="submit"
+              disabled={saving}
               aria-describedby={saveError ? ids.saveError : undefined}
-              className={`flex-1 px-4 py-2.5 rounded-2xl bg-brand-orange text-white font-medium hover:bg-brand-orange/90 transition-colors ${focusRing} focus-visible:ring-offset-2`}
+              className={`flex-1 px-4 py-2.5 rounded-2xl bg-brand-orange text-white font-medium hover:bg-brand-orange/90 transition-colors disabled:opacity-60 ${focusRing} focus-visible:ring-offset-2`}
             >
-              {editing ? 'Save changes' : 'Save'}
+              {saving ? 'Saving…' : editing ? 'Save changes' : 'Save'}
             </button>
           </div>
 

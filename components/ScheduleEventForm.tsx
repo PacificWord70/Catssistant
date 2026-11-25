@@ -27,9 +27,9 @@ interface Props {
   defaultCategory?: ScheduleCategory
   /** Cats a new event starts against. Ignored when editing an existing one. */
   defaultCatIds?: string[]
-  onSave: (event: ScheduleEvent) => void
+  onSave: (event: ScheduleEvent) => void | Promise<void>
   onCancel: () => void
-  onDelete?: () => void
+  onDelete?: () => void | Promise<void>
 }
 
 function getValue(list: PerCatValue[], catId: string): string {
@@ -211,6 +211,8 @@ export default function ScheduleEventForm({ cats, products = [], existing, defau
   // live, so each one disappears as soon as the owner fixes it.
   const [showErrors, setShowErrors] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  /** True while a save is waiting on storage, so a second click cannot save twice. */
+  const [saving, setSaving] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   // Every field in one string, so "has anything changed?" is one comparison.
@@ -354,8 +356,9 @@ export default function ScheduleEventForm({ cats, products = [], existing, defau
     }
   }
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (saving) return
     setSaveError(null)
     const firstBad = firstInvalidField(currentErrors)
     if (firstBad) {
@@ -365,11 +368,12 @@ export default function ScheduleEventForm({ cats, products = [], existing, defau
     }
     const finalTitle = fallbackTitle().trim()
 
-    // The page's handler writes to storage, which can throw — when the browser
+    // The page's handler writes to storage, which can fail — when the browser
     // is out of room, say. The modal stays open with everything still typed in,
     // and the reason is shown, rather than the save vanishing.
+    setSaving(true)
     try {
-      onSave({
+      await onSave({
         id: existing?.id ?? crypto.randomUUID(),
         catIds,
         category,
@@ -413,6 +417,8 @@ export default function ScheduleEventForm({ cats, products = [], existing, defau
       })
     } catch (err) {
       setSaveError(errorMessage(err))
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -439,10 +445,10 @@ export default function ScheduleEventForm({ cats, products = [], existing, defau
           cancelLabel: 'Keep it',
           danger: true,
           onCancel: () => setConfirmingDelete(false),
-          onConfirm: () => {
+          onConfirm: async () => {
             setConfirmingDelete(false)
             try {
-              onDelete()
+              await onDelete()
             } catch (err) {
               setSaveError(errorMessage(err, DELETE_FALLBACK_MESSAGE))
             }
@@ -804,8 +810,8 @@ export default function ScheduleEventForm({ cats, products = [], existing, defau
           )}
 
           <div className="flex gap-3 pt-2">
-            <button type="submit" aria-describedby={saveError ? ids.saveError : undefined} className="flex-1 py-3 bg-brand-orange text-white rounded-2xl font-semibold hover:bg-brand-orange/90 transition-colors shadow-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/40 focus-visible:ring-offset-2">
-              Save
+            <button type="submit" disabled={saving} aria-describedby={saveError ? ids.saveError : undefined} className="flex-1 py-3 bg-brand-orange text-white rounded-2xl font-semibold hover:bg-brand-orange/90 transition-colors shadow-soft disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/40 focus-visible:ring-offset-2">
+              {saving ? 'Saving…' : 'Save'}
             </button>
             <button type="button" onClick={onCancel} className="px-6 py-3 bg-white text-brand-brown border border-brand-tan rounded-2xl font-medium hover:bg-brand-tan/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/40">
               Cancel

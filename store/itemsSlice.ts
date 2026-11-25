@@ -1,12 +1,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit'
 import { CatalogProduct, HouseholdItem } from '@/types/item'
-import {
-  deleteHouseholdItem as removeItemFromStorage,
-  getCatalogProducts,
-  getHouseholdItems,
-  saveCatalogProduct as writeProductToStorage,
-  saveHouseholdItem as writeItemToStorage,
-} from '@/lib/itemStorage'
+import { householdStore } from '@/lib/householdStore'
 import { refuseWhileExample } from '@/store/exampleSlice'
 import type { AppDispatch, RootState } from '@/store/types'
 
@@ -77,8 +71,10 @@ export default itemsSlice.reducer
 // ─── Thunks ───────────────────────────────────────────────────────────────────
 
 export function loadItems() {
-  return (dispatch: AppDispatch) => {
-    dispatch(itemsLoaded({ items: getHouseholdItems(), catalog: getCatalogProducts() }))
+  return async (dispatch: AppDispatch) => {
+    const store = householdStore()
+    const [items, catalog] = await Promise.all([store.householdItems.list(), store.catalogProducts.list()])
+    dispatch(itemsLoaded({ items, catalog }))
   }
 }
 
@@ -92,17 +88,18 @@ export function loadItems() {
  * write failed.
  */
 export function persistHouseholdItem(item: HouseholdItem, product?: CatalogProduct) {
-  return (dispatch: AppDispatch, getState: () => RootState) => {
+  return async (dispatch: AppDispatch, getState: () => RootState) => {
     refuseWhileExample(getState)
-    if (product) dispatch(catalogProductSaved(writeProductToStorage(product)))
-    dispatch(householdItemSaved(writeItemToStorage(item)))
+    const store = householdStore()
+    if (product) dispatch(catalogProductSaved(await store.catalogProducts.save(product)))
+    dispatch(householdItemSaved(await store.householdItems.save(item)))
   }
 }
 
 export function removeHouseholdItem(id: string) {
-  return (dispatch: AppDispatch, getState: () => RootState) => {
+  return async (dispatch: AppDispatch, getState: () => RootState) => {
     refuseWhileExample(getState)
-    removeItemFromStorage(id)
+    await householdStore().householdItems.remove(id)
     dispatch(householdItemDeleted(id))
   }
 }

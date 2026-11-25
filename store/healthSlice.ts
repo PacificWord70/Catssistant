@@ -1,10 +1,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit'
 import { HealthRecord } from '@/types/healthRecord'
-import {
-  deleteHealthRecord as removeFromStorage,
-  getHealthRecords,
-  saveHealthRecord as writeToStorage,
-} from '@/lib/healthStorage'
+import { householdStore } from '@/lib/householdStore'
 // Type-only import, so it is erased at compile time and creates no runtime cycle
 // even though store/index.ts imports this file's reducer.
 import { refuseWhileExample } from '@/store/exampleSlice'
@@ -61,22 +57,22 @@ export default healthSlice.reducer
 // ─── Thunks ───────────────────────────────────────────────────────────────────
 
 export function loadHealthRecords() {
-  return (dispatch: AppDispatch) => {
-    dispatch(healthRecordsLoaded(getHealthRecords()))
+  return async (dispatch: AppDispatch) => {
+    dispatch(healthRecordsLoaded(await householdStore().healthRecords.list()))
   }
 }
 
 export function persistHealthRecord(record: HealthRecord) {
-  return (dispatch: AppDispatch, getState: () => RootState) => {
+  return async (dispatch: AppDispatch, getState: () => RootState) => {
     refuseWhileExample(getState)
-    dispatch(healthRecordSaved(writeToStorage(record)))
+    dispatch(healthRecordSaved(await householdStore().healthRecords.save(record)))
   }
 }
 
 export function removeHealthRecord(id: string) {
-  return (dispatch: AppDispatch, getState: () => RootState) => {
+  return async (dispatch: AppDispatch, getState: () => RootState) => {
     refuseWhileExample(getState)
-    removeFromStorage(id)
+    await householdStore().healthRecords.remove(id)
     dispatch(healthRecordDeleted(id))
   }
 }

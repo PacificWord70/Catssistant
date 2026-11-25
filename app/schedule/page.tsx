@@ -146,18 +146,18 @@ function SchedulePageContent() {
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
   }
 
-  function handleWeightSave(record: HealthRecord) {
-    dispatch(persistHealthRecord(record))
+  async function handleWeightSave(record: HealthRecord) {
+    await dispatch(persistHealthRecord(record))
     setLoggingWeight(false)
   }
 
-  function handleSave(event: ScheduleEvent) {
-    dispatch(persistScheduleEvent(event))
+  async function handleSave(event: ScheduleEvent) {
+    await dispatch(persistScheduleEvent(event))
     closeEditor()
   }
 
-  function handleDelete(id: string) {
-    dispatch(removeScheduleEvent(id))
+  async function handleDelete(id: string) {
+    await dispatch(removeScheduleEvent(id))
     closeEditor()
   }
 

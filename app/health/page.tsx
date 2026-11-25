@@ -248,21 +248,21 @@ export default function HealthPage() {
     setEditingId(null)
   }
 
-  function handleSave(record: HealthRecord) {
-    dispatch(persistHealthRecord(record))
+  async function handleSave(record: HealthRecord) {
+    await dispatch(persistHealthRecord(record))
     closeForm()
   }
 
-  function handleDelete(id: string) {
-    dispatch(removeHealthRecord(id))
+  async function handleDelete(id: string) {
+    await dispatch(removeHealthRecord(id))
     closeForm()
   }
 
   /* Saved straight into the schedule slice, so one entry lands in both places:
      the metric it was added for starts charting, and the event shows up on the
      schedule like any other. Nothing here is health-only. */
-  function handleEventSave(event: ScheduleEvent) {
-    dispatch(persistScheduleEvent(event))
+  async function handleEventSave(event: ScheduleEvent) {
+    await dispatch(persistScheduleEvent(event))
     setAddingCategory(null)
   }
 

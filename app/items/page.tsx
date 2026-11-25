@@ -86,24 +86,24 @@ function ItemsPageContent() {
   // No reload() any more. Dispatching updates the store, and every subscriber
   // re-renders on its own — that manual re-fetch after each write was exactly the
   // bookkeeping the store removes.
-  function handleSave(item: HouseholdItem, newProduct?: CatalogProduct) {
-    dispatch(persistHouseholdItem(item, newProduct))
+  async function handleSave(item: HouseholdItem, newProduct?: CatalogProduct) {
+    await dispatch(persistHouseholdItem(item, newProduct))
     closeEditor()
   }
 
-  function handleDelete(id: string) {
-    dispatch(removeHouseholdItem(id))
+  async function handleDelete(id: string) {
+    await dispatch(removeHouseholdItem(id))
     closeEditor()
   }
 
-  function handleMarkPast(e: React.MouseEvent, item: HouseholdItem) {
+  async function handleMarkPast(e: React.MouseEvent, item: HouseholdItem) {
     e.stopPropagation()
     setMarkPastError(null)
     // The save can be refused — storage full, or the example household — and
-    // an uncaught throw from a click handler would leave the button silently
-    // doing nothing.
+    // an unhandled rejection from a click handler would leave the button
+    // silently doing nothing.
     try {
-      dispatch(
+      await dispatch(
         persistHouseholdItem({
           ...item,
           status: 'past',

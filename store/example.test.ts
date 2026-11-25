@@ -72,15 +72,15 @@ const realEvent = (over: Partial<ScheduleEvent> = {}): ScheduleEvent => ({
   ...over,
 })
 
-function exampleStore() {
+async function exampleStore() {
   const store = makeStore()
-  store.dispatch(loadHousehold())
+  await store.dispatch(loadHousehold())
   return store
 }
 
 describe('the example household', () => {
-  it('loads when no cats are stored, into every slice', () => {
-    const store = exampleStore()
+  it('loads when no cats are stored, into every slice', async () => {
+    const store = await exampleStore()
     const state = store.getState()
     expect(selectIsExample(state)).toBe(true)
     expect(state.cats.loaded).toBe(true)
@@ -92,29 +92,29 @@ describe('the example household', () => {
     expect(state.health.records.length).toBeGreaterThan(0)
   })
 
-  it('is never written to storage, so a backup holds none of it', () => {
-    exampleStore()
+  it('is never written to storage, so a backup holds none of it', async () => {
+    await exampleStore()
     expect(storage.size).toBe(0)
     const backup = buildBackup(readAllCollections())
     expect(JSON.stringify(backup)).not.toContain('example-')
   })
 
-  it('hides leftover records from a household with no cats, without touching them', () => {
+  it('hides leftover records from a household with no cats, without touching them', async () => {
     storage.set('catssistant_schedule_events', JSON.stringify([realEvent()]))
-    const store = exampleStore()
+    const store = await exampleStore()
     expect(store.getState().schedule.items.some(e => e.id === 'real-event')).toBe(false)
     expect(JSON.parse(storage.get('catssistant_schedule_events')!)).toHaveLength(1)
   })
 
-  it('does not load when real cats are stored', () => {
+  it('does not load when real cats are stored', async () => {
     storage.set('catssistant_cats', JSON.stringify([realCat()]))
-    const store = exampleStore()
+    const store = await exampleStore()
     expect(selectIsExample(store.getState())).toBe(false)
     expect(store.getState().cats.items.map(c => c.id)).toEqual(['real-1'])
   })
 
-  it('refuses every save and delete with the nudge, leaving state and storage alone', () => {
-    const store = exampleStore()
+  it('refuses every save and delete with the nudge, leaving state and storage alone', async () => {
+    const store = await exampleStore()
     const before = store.getState()
     const { cats, schedule, items, health } = before
     const attempts = [
@@ -132,17 +132,17 @@ describe('the example household', () => {
       () => store.dispatch(removeHealthRecord(health.records[0].id)),
     ]
     for (const attempt of attempts) {
-      expect(attempt).toThrow(ExampleHouseholdError)
-      expect(attempt).toThrow(EXAMPLE_REFUSAL_MESSAGE)
+      await expect(attempt()).rejects.toThrow(ExampleHouseholdError)
+      await expect(attempt()).rejects.toThrow(EXAMPLE_REFUSAL_MESSAGE)
     }
     expect(store.getState()).toEqual(before)
     expect(storage.size).toBe(0)
   })
 
-  it('ends when a first real cat is saved, which is the only thing stored', () => {
+  it('ends when a first real cat is saved, which is the only thing stored', async () => {
     storage.set('catssistant_schedule_events', JSON.stringify([realEvent()]))
-    const store = exampleStore()
-    store.dispatch(persistCat(realCat()))
+    const store = await exampleStore()
+    await store.dispatch(persistCat(realCat()))
 
     const state = store.getState()
     expect(selectIsExample(state)).toBe(false)
@@ -158,45 +158,45 @@ describe('the example household', () => {
     expect(JSON.stringify(stored)).not.toContain('example-')
   })
 
-  it('lets saves through once it has ended', () => {
-    const store = exampleStore()
-    store.dispatch(persistCat(realCat()))
-    store.dispatch(persistScheduleEvent(realEvent({ catIds: ['real-1'] })))
+  it('lets saves through once it has ended', async () => {
+    const store = await exampleStore()
+    await store.dispatch(persistCat(realCat()))
+    await store.dispatch(persistScheduleEvent(realEvent({ catIds: ['real-1'] })))
     expect(readAllCollections().scheduleEvents).toHaveLength(1)
   })
 
-  it('comes back when the last real cat is deleted', () => {
+  it('comes back when the last real cat is deleted', async () => {
     storage.set('catssistant_cats', JSON.stringify([realCat()]))
-    const store = exampleStore()
-    store.dispatch(removeCat('real-1'))
+    const store = await exampleStore()
+    await store.dispatch(removeCat('real-1'))
     expect(selectIsExample(store.getState())).toBe(true)
     expect(store.getState().cats.items).toHaveLength(6)
     expect(readAllCollections().cats).toEqual([])
   })
 
-  it('stays while other real cats remain', () => {
+  it('stays while other real cats remain', async () => {
     storage.set('catssistant_cats', JSON.stringify([realCat(), realCat({ id: 'real-2' })]))
-    const store = exampleStore()
-    store.dispatch(removeCat('real-1'))
+    const store = await exampleStore()
+    await store.dispatch(removeCat('real-1'))
     expect(selectIsExample(store.getState())).toBe(false)
     expect(store.getState().cats.items.map(c => c.id)).toEqual(['real-2'])
   })
 
-  it('is the first-visit kind, not a preview', () => {
-    const state = exampleStore().getState()
+  it('is the first-visit kind, not a preview', async () => {
+    const state = (await exampleStore()).getState()
     expect(selectIsFirstVisitExample(state)).toBe(true)
     expect(selectIsExamplePreview(state)).toBe(false)
   })
 
-  it('ends on reload after an import brings cats, and stays after one that does not', () => {
-    const store = exampleStore()
+  it('ends on reload after an import brings cats, and stays after one that does not', async () => {
+    const store = await exampleStore()
     // What the backup page does after writing an import: reload the household.
     storage.set('catssistant_schedule_events', JSON.stringify([realEvent()]))
-    store.dispatch(loadHousehold())
+    await store.dispatch(loadHousehold())
     expect(selectIsExample(store.getState())).toBe(true)
 
     storage.set('catssistant_cats', JSON.stringify([realCat()]))
-    store.dispatch(loadHousehold())
+    await store.dispatch(loadHousehold())
     expect(selectIsExample(store.getState())).toBe(false)
     expect(store.getState().cats.items.map(c => c.id)).toEqual(['real-1'])
   })
@@ -206,7 +206,7 @@ describe('previewing the example household', () => {
   const realEvent1 = () => realEvent({ catIds: ['real-1'] })
 
   /** An owner with a cat, an event and a weight of their own. */
-  function ownerStore() {
+  async function ownerStore() {
     storage.set('catssistant_cats', JSON.stringify([realCat()]))
     storage.set('catssistant_schedule_events', JSON.stringify([realEvent1()]))
     storage.set(
@@ -214,14 +214,14 @@ describe('previewing the example household', () => {
       JSON.stringify([{ id: 'real-weight', catId: 'real-1', date: '2026-03-01', weightLbs: 9, createdAt: '2026-03-01T00:00:00.000Z' }]),
     )
     const store = makeStore()
-    store.dispatch(loadHousehold())
+    await store.dispatch(loadHousehold())
     return store
   }
 
-  it('fills every slice and sets both flags without touching storage', () => {
-    const store = ownerStore()
+  it('fills every slice and sets both flags without touching storage', async () => {
+    const store = await ownerStore()
     const storedBefore = new Map(storage)
-    store.dispatch(startExamplePreview())
+    await store.dispatch(startExamplePreview())
 
     const state = store.getState()
     expect(selectIsExample(state)).toBe(true)
@@ -235,9 +235,9 @@ describe('previewing the example household', () => {
     expect(storage).toEqual(storedBefore)
   })
 
-  it('refuses every save and delete with the preview message, a new cat included', () => {
-    const store = ownerStore()
-    store.dispatch(startExamplePreview())
+  it('refuses every save and delete with the preview message, a new cat included', async () => {
+    const store = await ownerStore()
+    await store.dispatch(startExamplePreview())
     const before = store.getState()
     const storedBefore = new Map(storage)
     const { cats, schedule, items, health } = before
@@ -253,47 +253,47 @@ describe('previewing the example household', () => {
       () => store.dispatch(removeHealthRecord(health.records[0].id)),
     ]
     for (const attempt of attempts) {
-      expect(attempt).toThrow(ExampleHouseholdError)
-      expect(attempt).toThrow(EXAMPLE_PREVIEW_REFUSAL_MESSAGE)
-      expect(attempt).not.toThrow(EXAMPLE_REFUSAL_MESSAGE)
+      await expect(attempt()).rejects.toThrow(ExampleHouseholdError)
+      await expect(attempt()).rejects.toThrow(EXAMPLE_PREVIEW_REFUSAL_MESSAGE)
+      await expect(attempt()).rejects.not.toThrow(EXAMPLE_REFUSAL_MESSAGE)
     }
     // Still previewing: a refused new cat must not have ended it either.
     expect(store.getState()).toEqual(before)
     expect(storage).toEqual(storedBefore)
   })
 
-  it('restores the real household exactly on exit', () => {
-    const store = ownerStore()
+  it('restores the real household exactly on exit', async () => {
+    const store = await ownerStore()
     const before = store.getState()
-    store.dispatch(startExamplePreview())
-    store.dispatch(endExamplePreview())
+    await store.dispatch(startExamplePreview())
+    await store.dispatch(endExamplePreview())
     expect(store.getState()).toEqual(before)
     expect(selectIsExample(store.getState())).toBe(false)
     expect(selectIsExamplePreview(store.getState())).toBe(false)
   })
 
-  it('is gone after a reload, since nothing about it is stored', () => {
-    const store = ownerStore()
-    store.dispatch(startExamplePreview())
+  it('is gone after a reload, since nothing about it is stored', async () => {
+    const store = await ownerStore()
+    await store.dispatch(startExamplePreview())
     // What StoreProvider does on every page load.
     const fresh = makeStore()
-    fresh.dispatch(loadHousehold())
+    await fresh.dispatch(loadHousehold())
     expect(selectIsExample(fresh.getState())).toBe(false)
     expect(fresh.getState().cats.items.map(c => c.id)).toEqual(['real-1'])
     expect(store.getState().cats.items).toHaveLength(6)
   })
 
-  it('lets saves through again once exited', () => {
-    const store = ownerStore()
-    store.dispatch(startExamplePreview())
-    store.dispatch(endExamplePreview())
-    store.dispatch(persistCat(realCat({ id: 'real-2' })))
+  it('lets saves through again once exited', async () => {
+    const store = await ownerStore()
+    await store.dispatch(startExamplePreview())
+    await store.dispatch(endExamplePreview())
+    await store.dispatch(persistCat(realCat({ id: 'real-2' })))
     expect(readAllCollections().cats.map(c => c.id)).toEqual(['real-1', 'real-2'])
   })
 
-  it('leaves the backup built from storage holding only real records', () => {
-    const store = ownerStore()
-    store.dispatch(startExamplePreview())
+  it('leaves the backup built from storage holding only real records', async () => {
+    const store = await ownerStore()
+    await store.dispatch(startExamplePreview())
     const backup = JSON.stringify(buildBackup(readAllCollections()))
     expect(backup).toContain('real-1')
     expect(backup).not.toContain('example-')

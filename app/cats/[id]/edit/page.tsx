@@ -36,6 +36,8 @@ export default function EditCatPage() {
 
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleteError, setDeleteError] = useState('')
+  /** True while the delete is waiting on storage, so it cannot run twice. */
+  const [deleting, setDeleting] = useState(false)
   // Set once the delete has gone through, so the effect below does not race the
   // navigation to /cats with its own replace when the cat vanishes from state.
   const [deleted, setDeleted] = useState(false)
@@ -76,10 +78,13 @@ export default function EditCatPage() {
     setDeleteError('')
   }
 
-  function handleDelete() {
+  async function handleDelete() {
+    if (deleting) return
+    setDeleting(true)
     try {
-      dispatch(removeCat(id))
+      await dispatch(removeCat(id))
     } catch (err) {
+      setDeleting(false)
       // Storage writes before state changes, so a refused write leaves the cat
       // and everything attached to it exactly as it was. Stay put and say why.
       setDeleteError(errorMessage(err, DELETE_FALLBACK_MESSAGE))
@@ -145,10 +150,11 @@ export default function EditCatPage() {
             <button
               type="button"
               onClick={handleDelete}
+              disabled={deleting}
               aria-describedby={deleteError ? deleteErrorId : undefined}
-              className="flex-1 px-4 py-2.5 rounded-2xl font-medium text-white bg-red-600 hover:bg-red-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600/40"
+              className="flex-1 px-4 py-2.5 rounded-2xl font-medium text-white bg-red-600 hover:bg-red-700 transition-colors disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600/40"
             >
-              Delete
+              {deleting ? 'Deleting…' : 'Delete'}
             </button>
           </div>
         </Dialog>

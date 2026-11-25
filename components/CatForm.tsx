@@ -139,6 +139,8 @@ export default function CatForm({ existing, prospective }: Props) {
   const [processingPhoto, setProcessingPhoto] = useState(false)
   const [nameError, setNameError] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  /** True while the save is waiting on storage, so a second click cannot save twice. */
+  const [saving, setSaving] = useState(false)
 
   const uid = useId()
   const ids = {
@@ -304,8 +306,9 @@ export default function CatForm({ existing, prospective }: Props) {
     updateField('photoUrl', result.dataUrl)
   }
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (saving) return
     setSubmitError(null)
     // Both of these used to return silently, so Save looked broken. Each now
     // says what is wrong and takes focus to the field.
@@ -319,16 +322,20 @@ export default function CatForm({ existing, prospective }: Props) {
       document.getElementById(ids.vetPhone)?.focus()
       return
     }
+    setSaving(true)
     try {
-      // Writes to localStorage and updates the store together, so every open view
-      // of this cat reflects the change immediately.
-      dispatch(persistCat(cat))
+      // Writes to storage and then updates the store, so every open view of
+      // this cat reflects the change once it is kept.
+      await dispatch(persistCat(cat))
     } catch (err) {
       // Storage can refuse the write, most often because the browser is out of
       // room. Staying on the form keeps everything typed so far.
       setSubmitError(errorMessage(err))
+      setSaving(false)
       return
     }
+    // Saving stays true from here: the page is leaving, and the button must
+    // not offer a second save of the same cat on the way out.
     // Adding a cat returns to the grid, where the new one is visible alongside
     // the others. Editing returns to the profile that was being edited.
     router.push(existing ? `/cats/${cat.id}` : '/cats')
@@ -818,8 +825,8 @@ export default function CatForm({ existing, prospective }: Props) {
       <div className="flex gap-3 pt-2 pb-8">
         {/* Held while a photo is still being shrunk, so the save cannot go out
             without it. */}
-        <button type="submit" disabled={processingPhoto} aria-describedby={submitError ? ids.submitError : undefined} className={`flex-1 py-3 bg-brand-orange text-white rounded-2xl font-semibold hover:bg-brand-orange/90 transition-colors shadow-soft disabled:opacity-60 ${focusRing} focus-visible:ring-offset-2`}>
-          Save Cat
+        <button type="submit" disabled={processingPhoto || saving} aria-describedby={submitError ? ids.submitError : undefined} className={`flex-1 py-3 bg-brand-orange text-white rounded-2xl font-semibold hover:bg-brand-orange/90 transition-colors shadow-soft disabled:opacity-60 ${focusRing} focus-visible:ring-offset-2`}>
+          {saving ? 'Saving…' : 'Save Cat'}
         </button>
         <button type="button" onClick={() => router.back()} className={`px-6 py-3 bg-white text-brand-brown border border-brand-tan rounded-2xl font-medium hover:bg-brand-tan/10 transition-colors ${focusRing}`}>
           Cancel

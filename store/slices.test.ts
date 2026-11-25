@@ -111,16 +111,16 @@ const record = (over: Partial<HealthRecord> = {}): HealthRecord => ({
 })
 
 describe('cats reducer', () => {
-  it('starts empty and not yet loaded', () => {
+  it('starts empty and not yet loaded', async () => {
     expect(catsReducer(undefined, { type: '@@init' })).toEqual({ items: [], selectedCatId: null, loaded: false })
   })
 
-  it('marks itself loaded even when there are no cats', () => {
+  it('marks itself loaded even when there are no cats', async () => {
     // Otherwise a user with no cats would see a loading state forever.
     expect(catsReducer(undefined, catsLoaded([])).loaded).toBe(true)
   })
 
-  it('appends a new cat and replaces an existing one in place', () => {
+  it('appends a new cat and replaces an existing one in place', async () => {
     let s = catsReducer(undefined, catsLoaded([cat({ id: 'a' }), cat({ id: 'b' })]))
     s = catsReducer(s, catSaved(cat({ id: 'a', name: 'Renamed' })))
     s = catsReducer(s, catSaved(cat({ id: 'c' })))
@@ -131,14 +131,14 @@ describe('cats reducer', () => {
     ])
   })
 
-  it('does not mutate the previous state', () => {
+  it('does not mutate the previous state', async () => {
     const before = catsReducer(undefined, catsLoaded([cat({ id: 'a' })]))
     const snapshot = JSON.parse(JSON.stringify(before))
     catsReducer(before, catSaved(cat({ id: 'a', name: 'Changed' })))
     expect(before).toEqual(snapshot)
   })
 
-  it('clears the selection when the selected cat is deleted', () => {
+  it('clears the selection when the selected cat is deleted', async () => {
     let s = catsReducer(undefined, catsLoaded([cat({ id: 'a' }), cat({ id: 'b' })]))
     s = catsReducer(s, catSelected('a'))
     s = catsReducer(s, catDeleted('a'))
@@ -146,7 +146,7 @@ describe('cats reducer', () => {
     expect(s.items.map(c => c.id)).toEqual(['b'])
   })
 
-  it('keeps the selection when a different cat is deleted', () => {
+  it('keeps the selection when a different cat is deleted', async () => {
     let s = catsReducer(undefined, catsLoaded([cat({ id: 'a' }), cat({ id: 'b' })]))
     s = catsReducer(s, catSelected('a'))
     s = catsReducer(s, catDeleted('b'))
@@ -155,7 +155,7 @@ describe('cats reducer', () => {
 })
 
 describe('schedule, items and health reducers', () => {
-  it('schedule: upserts by id and deletes', () => {
+  it('schedule: upserts by id and deletes', async () => {
     let s = scheduleReducer(undefined, scheduleEventSaved(event({ id: 'a' })))
     s = scheduleReducer(s, scheduleEventSaved(event({ id: 'a', title: 'Dinner' })))
     s = scheduleReducer(s, scheduleEventSaved(event({ id: 'b' })))
@@ -163,7 +163,7 @@ describe('schedule, items and health reducers', () => {
     expect(s.items.map(e => [e.id, e.title])).toEqual([['a', 'Dinner']])
   })
 
-  it('items: upserts items and catalogue products independently', () => {
+  it('items: upserts items and catalogue products independently', async () => {
     let s = itemsReducer(undefined, householdItemSaved(item({ id: 'x' })))
     s = itemsReducer(s, catalogProductSaved(product({ id: 'x' })))
     s = itemsReducer(s, catalogProductSaved(product({ id: 'x', name: 'Better kibble' })))
@@ -172,7 +172,7 @@ describe('schedule, items and health reducers', () => {
     expect(s.catalog.map(p => p.name)).toEqual(['Better kibble'])
   })
 
-  it('health: upserts by id and deletes', () => {
+  it('health: upserts by id and deletes', async () => {
     let s = healthReducer(undefined, healthRecordSaved(record({ id: 'a', weightLbs: 9 })))
     s = healthReducer(s, healthRecordSaved(record({ id: 'a', weightLbs: 9.5 })))
     s = healthReducer(s, healthRecordSaved(record({ id: 'b' })))
@@ -182,30 +182,30 @@ describe('schedule, items and health reducers', () => {
 })
 
 describe('thunks keep storage and state in step', () => {
-  it('cats: load, persist and remove', () => {
+  it('cats: load, persist and remove', async () => {
     const store = makeStore()
-    store.dispatch(persistCat(cat({ id: 'a' })))
-    store.dispatch(persistCat(cat({ id: 'b' })))
-    store.dispatch(removeCat('a'))
+    await store.dispatch(persistCat(cat({ id: 'a' })))
+    await store.dispatch(persistCat(cat({ id: 'b' })))
+    await store.dispatch(removeCat('a'))
     expect(store.getState().cats.items.map(c => c.id)).toEqual(['b'])
     expect(getCats().map(c => c.id)).toEqual(['b'])
 
     const reloaded = makeStore()
-    reloaded.dispatch(loadCats())
+    await reloaded.dispatch(loadCats())
     expect(reloaded.getState().cats).toMatchObject({ loaded: true, items: [expect.objectContaining({ id: 'b' })] })
   })
 
-  it('cats: removing one clears its events and readings from state and storage', () => {
+  it('cats: removing one clears its events and readings from state and storage', async () => {
     const store = makeStore()
-    store.dispatch(persistCat(cat({ id: 'a' })))
-    store.dispatch(persistCat(cat({ id: 'b' })))
-    store.dispatch(persistScheduleEvent(event({ id: 'only-a', catIds: ['a'] })))
-    store.dispatch(persistScheduleEvent(event({ id: 'shared', catIds: ['a', 'b'] })))
-    store.dispatch(persistScheduleEvent(event({ id: 'only-b', catIds: ['b'] })))
-    store.dispatch(persistHealthRecord(record({ id: 'ra', catId: 'a' })))
-    store.dispatch(persistHealthRecord(record({ id: 'rb', catId: 'b' })))
+    await store.dispatch(persistCat(cat({ id: 'a' })))
+    await store.dispatch(persistCat(cat({ id: 'b' })))
+    await store.dispatch(persistScheduleEvent(event({ id: 'only-a', catIds: ['a'] })))
+    await store.dispatch(persistScheduleEvent(event({ id: 'shared', catIds: ['a', 'b'] })))
+    await store.dispatch(persistScheduleEvent(event({ id: 'only-b', catIds: ['b'] })))
+    await store.dispatch(persistHealthRecord(record({ id: 'ra', catId: 'a' })))
+    await store.dispatch(persistHealthRecord(record({ id: 'rb', catId: 'b' })))
 
-    store.dispatch(removeCat('a'))
+    await store.dispatch(removeCat('a'))
 
     const { schedule, health } = store.getState()
     expect(schedule.items.map(e => [e.id, e.catIds])).toEqual([
@@ -218,47 +218,47 @@ describe('thunks keep storage and state in step', () => {
     expect(getHealthRecords()).toEqual(health.records)
   })
 
-  it('cats: a failed save throws and leaves state untouched', () => {
+  it('cats: a failed save throws and leaves state untouched', async () => {
     const store = makeStore()
-    store.dispatch(persistCat(cat({ id: 'a' })))
+    await store.dispatch(persistCat(cat({ id: 'a' })))
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new DOMException('full', 'QuotaExceededError')
     })
-    expect(() => store.dispatch(persistCat(cat({ id: 'b' })))).toThrow(StorageWriteError)
+    await expect(store.dispatch(persistCat(cat({ id: 'b' })))).rejects.toThrow(StorageWriteError)
     expect(store.getState().cats.items.map(c => c.id)).toEqual(['a'])
   })
 
-  it('cats: an unreadable collection blocks the delete in state as well as storage', () => {
+  it('cats: an unreadable collection blocks the delete in state as well as storage', async () => {
     const store = makeStore()
-    store.dispatch(persistCat(cat({ id: 'a' })))
-    store.dispatch(persistScheduleEvent(event({ catIds: ['a'] })))
+    await store.dispatch(persistCat(cat({ id: 'a' })))
+    await store.dispatch(persistScheduleEvent(event({ catIds: ['a'] })))
     localStorage.setItem('catssistant_health_records', '{')
-    expect(() => store.dispatch(removeCat('a'))).toThrow(StorageWriteError)
+    await expect(store.dispatch(removeCat('a'))).rejects.toThrow(StorageWriteError)
     expect(store.getState().cats.items.map(c => c.id)).toEqual(['a'])
     expect(store.getState().schedule.items).toHaveLength(1)
   })
 
-  it('cats: load applies the storage migration', () => {
+  it('cats: load applies the storage migration', async () => {
     localStorage.setItem('catssistant_cats', JSON.stringify([{ ...cat(), color: 'Tabby' }]))
     const store = makeStore()
-    store.dispatch(loadCats())
+    await store.dispatch(loadCats())
     expect(store.getState().cats.items[0].pattern).toBe('Tabby')
   })
 
-  it('schedule: load, persist and remove', () => {
+  it('schedule: load, persist and remove', async () => {
     const store = makeStore()
-    store.dispatch(persistScheduleEvent(event({ id: 'a' })))
-    store.dispatch(persistScheduleEvent(event({ id: 'b' })))
-    store.dispatch(removeScheduleEvent('b'))
+    await store.dispatch(persistScheduleEvent(event({ id: 'a' })))
+    await store.dispatch(persistScheduleEvent(event({ id: 'b' })))
+    await store.dispatch(removeScheduleEvent('b'))
     expect(getScheduleEvents().map(e => e.id)).toEqual(['a'])
 
     const reloaded = makeStore()
-    reloaded.dispatch(loadScheduleEvents())
+    await reloaded.dispatch(loadScheduleEvents())
     expect(reloaded.getState().schedule.items).toEqual(store.getState().schedule.items)
     expect(reloaded.getState().schedule.loaded).toBe(true)
   })
 
-  it('items: saves an inline product before the item that references it', () => {
+  it('items: saves an inline product before the item that references it', async () => {
     const order: string[] = []
     const original = localStorage.setItem.bind(localStorage)
     vi.spyOn(localStorage, 'setItem').mockImplementation((k: string, v: string) => {
@@ -266,28 +266,28 @@ describe('thunks keep storage and state in step', () => {
       original(k, v)
     })
     const store = makeStore()
-    store.dispatch(persistHouseholdItem(item(), product()))
+    await store.dispatch(persistHouseholdItem(item(), product()))
     expect(order).toEqual(['catssistant_catalog_products', 'catssistant_household_items'])
     expect(store.getState().items.catalog.map(p => p.id)).toEqual(['p1'])
     expect(store.getState().items.items.map(i => i.id)).toEqual(['i1'])
   })
 
-  it('items: leaves the catalogue alone when no new product is given', () => {
+  it('items: leaves the catalogue alone when no new product is given', async () => {
     const store = makeStore()
-    store.dispatch(persistHouseholdItem(item()))
+    await store.dispatch(persistHouseholdItem(item()))
     expect(getCatalogProducts()).toEqual([])
     expect(store.getState().items.catalog).toEqual([])
   })
 
-  it('items: load and remove', () => {
+  it('items: load and remove', async () => {
     const store = makeStore()
-    store.dispatch(persistHouseholdItem(item({ id: 'a' }), product()))
-    store.dispatch(persistHouseholdItem(item({ id: 'b' })))
-    store.dispatch(removeHouseholdItem('a'))
+    await store.dispatch(persistHouseholdItem(item({ id: 'a' }), product()))
+    await store.dispatch(persistHouseholdItem(item({ id: 'b' })))
+    await store.dispatch(removeHouseholdItem('a'))
     expect(getHouseholdItems().map(i => i.id)).toEqual(['b'])
 
     const reloaded = makeStore()
-    reloaded.dispatch(loadItems())
+    await reloaded.dispatch(loadItems())
     expect(reloaded.getState().items).toMatchObject({
       loaded: true,
       items: [expect.objectContaining({ id: 'b' })],
@@ -295,15 +295,15 @@ describe('thunks keep storage and state in step', () => {
     })
   })
 
-  it('health: load, persist and remove', () => {
+  it('health: load, persist and remove', async () => {
     const store = makeStore()
-    store.dispatch(persistHealthRecord(record({ id: 'a' })))
-    store.dispatch(persistHealthRecord(record({ id: 'b' })))
-    store.dispatch(removeHealthRecord('a'))
+    await store.dispatch(persistHealthRecord(record({ id: 'a' })))
+    await store.dispatch(persistHealthRecord(record({ id: 'b' })))
+    await store.dispatch(removeHealthRecord('a'))
     expect(getHealthRecords().map(r => r.id)).toEqual(['b'])
 
     const reloaded = makeStore()
-    reloaded.dispatch(loadHealthRecords())
+    await reloaded.dispatch(loadHealthRecords())
     expect(reloaded.getState().health.records.map(r => r.id)).toEqual(['b'])
   })
 })
@@ -311,12 +311,12 @@ describe('thunks keep storage and state in step', () => {
 describe('state matches storage after a save', () => {
   // Storage stamps updatedAt. If a thunk dispatched the record it was given
   // rather than the one storage kept, state would be one field behind storage.
-  it('cats, events, health records, items and products all carry the stored updatedAt', () => {
+  it('cats, events, health records, items and products all carry the stored updatedAt', async () => {
     const store = makeStore()
-    store.dispatch(persistCat(cat()))
-    store.dispatch(persistScheduleEvent(event()))
-    store.dispatch(persistHealthRecord(record()))
-    store.dispatch(persistHouseholdItem(item(), product()))
+    await store.dispatch(persistCat(cat()))
+    await store.dispatch(persistScheduleEvent(event()))
+    await store.dispatch(persistHealthRecord(record()))
+    await store.dispatch(persistHouseholdItem(item(), product()))
 
     const s = store.getState()
     expect(s.cats.items).toEqual(getCats())
@@ -329,11 +329,11 @@ describe('state matches storage after a save', () => {
     }
   })
 
-  it('items: an edited product replaces the stored one everywhere, without a second copy', () => {
+  it('items: an edited product replaces the stored one everywhere, without a second copy', async () => {
     const store = makeStore()
-    store.dispatch(persistHouseholdItem(item({ id: 'a' }), product({ name: 'Kibble' })))
-    store.dispatch(persistHouseholdItem(item({ id: 'b' })))
-    store.dispatch(persistHouseholdItem(item({ id: 'a' }), product({ name: 'Better kibble' })))
+    await store.dispatch(persistHouseholdItem(item({ id: 'a' }), product({ name: 'Kibble' })))
+    await store.dispatch(persistHouseholdItem(item({ id: 'b' })))
+    await store.dispatch(persistHouseholdItem(item({ id: 'a' }), product({ name: 'Better kibble' })))
     expect(getCatalogProducts().map(p => p.name)).toEqual(['Better kibble'])
     expect(store.getState().items.catalog).toEqual(getCatalogProducts())
     expect(getHouseholdItems().every(i => i.productId === 'p1')).toBe(true)

@@ -17,12 +17,8 @@ import {
   planMerge,
 } from '@/lib/backup'
 import { errorMessage } from '@/lib/formErrors'
-import {
-  PartialWriteError,
-  readAllCollections,
-  StoredCollections,
-  writeAllCollections,
-} from '@/lib/storage'
+import { PartialWriteError, StoredCollections } from '@/lib/storage'
+import { householdStore } from '@/lib/householdStore'
 import { StorageWriteError } from '@/lib/storageSafety'
 
 /**
@@ -83,13 +79,15 @@ export default function BackupPage() {
   const [importStatus, setImportStatus] = useState<string | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
+  /** True while a restore is being written, so it cannot be started twice. */
+  const [restoring, setRestoring] = useState(false)
 
-  function handleExport() {
+  async function handleExport() {
     setExportStatus(null)
     setExportError(null)
     try {
       const now = new Date()
-      const backup = buildBackup(readAllCollections(), now)
+      const backup = buildBackup(await householdStore().readAll(), now)
       const fileName = backupFileName(now)
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
@@ -134,30 +132,33 @@ export default function BackupPage() {
       const imported = parseBackup(text)
       // Read now, not at confirm time only, so the summary describes this
       // device as it is — and an unreadable collection stops things here.
-      const plan = planMerge(readAllCollections(), imported)
+      const plan = planMerge(await householdStore().readAll(), imported)
       setPending({ fileName: file.name, imported, plan })
     } catch (err) {
       setImportError(importErrorMessage(err))
     }
   }
 
-  function handleConfirm() {
-    if (!pending) return
+  async function handleConfirm() {
+    if (!pending || restoring) return
+    setRestoring(true)
     try {
       // Planned again from a fresh read, in case anything was saved in another
       // tab while the summary was open; the plan shown is then at most stale
       // in its counts, never in what it writes.
-      const device = readAllCollections()
+      const store = householdStore()
+      const device = await store.readAll()
       const plan = planMerge(device, pending.imported)
-      writeAllCollections(plan.next, device)
+      await store.writeAll(plan.next, device)
       // Every slice reloads from storage, so each page shows the merged data
       // without the owner having to refresh. If the backup brought cats with
       // it, that also ends the example household; if not, the example stays.
-      dispatch(loadHousehold())
+      await dispatch(loadHousehold())
       setImportStatus(describeResult(plan))
     } catch (err) {
       setImportError(importErrorMessage(err))
     }
+    setRestoring(false)
     setPending(null)
   }
 
@@ -275,8 +276,8 @@ export default function BackupPage() {
               </div>
               <p className="text-sm text-brand-brown/80 mb-5">Nothing will be deleted.</p>
               <div className="flex gap-3">
-                <button type="button" onClick={handleConfirm} className={`flex-1 ${PRIMARY_BTN}`}>
-                  Restore
+                <button type="button" onClick={handleConfirm} disabled={restoring} className={`flex-1 ${PRIMARY_BTN} disabled:opacity-60`}>
+                  {restoring ? 'Restoring…' : 'Restore'}
                 </button>
                 <button type="button" onClick={() => setPending(null)} className={SECONDARY_BTN}>
                   Cancel
