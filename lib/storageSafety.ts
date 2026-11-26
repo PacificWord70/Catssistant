@@ -137,8 +137,13 @@ export function readListForWrite<T>(key: string): T[] {
 }
 
 export function writeList<T>(key: string, list: T[]): void {
+  writeValue(key, list)
+}
+
+/** Writes any JSON value, failing with the same StorageWriteError as `writeList`. */
+export function writeValue(key: string, value: unknown): void {
   try {
-    localStorage.setItem(key, JSON.stringify(list))
+    localStorage.setItem(key, JSON.stringify(value))
   } catch (err) {
     throw new StorageWriteError(isQuotaError(err) ? 'quota' : 'unknown', { cause: err })
   }

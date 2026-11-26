@@ -56,4 +56,10 @@ export interface Cat {
    * (see `lastChanged` in lib/backup.ts) rather than inventing a time for them.
    */
   updatedAt?: string
+  /**
+   * The household this record belongs to, stamped on save. Absent means this
+   * browser's household. See lib/household.ts for the rules that keep it a
+   * label and nothing more.
+   */
+  householdId?: string
 }

@@ -1,6 +1,7 @@
 import { CatalogProduct, HouseholdItem } from '@/types/item'
-import { readList, readListForWrite, stamped, upsertById, writeList } from '@/lib/storageSafety'
+import { readList, readListForWrite, upsertById, writeList } from '@/lib/storageSafety'
 import { migrateProduct } from '@/lib/foodFacts'
+import { forSave } from '@/lib/household'
 import { buryById, live, Stored } from '@/lib/tombstones'
 
 /** Exported for the whole-app read and write in lib/storage.ts that backups use. */
@@ -18,7 +19,7 @@ export function getCatalogProductById(id: string): CatalogProduct | undefined {
 
 /** Returns the product as stored, with `updatedAt` stamped — dispatch that one. */
 export function saveCatalogProduct(product: CatalogProduct): CatalogProduct {
-  const saved = stamped(product)
+  const saved = forSave(product)
   writeList(CATALOG_KEY, upsertById(readListForWrite<Stored<CatalogProduct>>(CATALOG_KEY), saved))
   return saved
 }
@@ -39,7 +40,7 @@ export function getHouseholdItemById(id: string): HouseholdItem | undefined {
 
 /** Returns the item as stored, with `updatedAt` stamped — dispatch that one. */
 export function saveHouseholdItem(item: HouseholdItem): HouseholdItem {
-  const saved = stamped(item)
+  const saved = forSave(item)
   writeList(ITEMS_KEY, upsertById(readListForWrite<Stored<HouseholdItem>>(ITEMS_KEY), saved))
   return saved
 }

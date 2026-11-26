@@ -138,7 +138,7 @@ describe('colour/pattern migration', () => {
     const [migrated] = getCats()
     const saved = saveCat(migrated)
     expect(getCats()[0]).toEqual(saved)
-    expect(saved).toEqual({ ...migrated, updatedAt: expect.any(String) })
+    expect(saved).toEqual({ ...migrated, updatedAt: expect.any(String), householdId: expect.any(String) })
   })
 
   it.each(['Tabby', 'Calico', 'Tortoiseshell', 'Tuxedo', 'Colorpoint'])(
@@ -398,7 +398,7 @@ describe('schedule events', () => {
   it('round-trips optional fields untouched', () => {
     const e = event({ recurrence: 'monthly', recurrenceEndDate: '2026-12-31', catIds: ['a', 'b'] })
     saveScheduleEvent(e)
-    expect(getScheduleEvents()).toEqual([{ ...e, updatedAt: expect.any(String) }])
+    expect(getScheduleEvents()).toEqual([{ ...e, updatedAt: expect.any(String), householdId: expect.any(String) }])
   })
 
   it('deletes only the event asked for', () => {
@@ -437,7 +437,11 @@ describe('deleteCat cascade', () => {
     saveScheduleEvent(event({ id: 'shared', catIds: ['cat-1', 'cat-2'] }))
     const result = deleteCat('cat-1')
     expect(getScheduleEvents()).toEqual([
-      { ...event({ id: 'shared', catIds: ['cat-2'] }), updatedAt: expect.any(String) },
+      {
+        ...event({ id: 'shared', catIds: ['cat-2'] }),
+        updatedAt: expect.any(String),
+        householdId: expect.any(String),
+      },
     ])
     expect(result.updatedEvents).toEqual(getScheduleEvents())
     expect(result.deletedEventIds).toEqual([])

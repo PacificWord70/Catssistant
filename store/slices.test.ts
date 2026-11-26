@@ -267,7 +267,11 @@ describe('thunks keep storage and state in step', () => {
     })
     const store = makeStore()
     await store.dispatch(persistHouseholdItem(item(), product()))
-    expect(order).toEqual(['catssistant_catalog_products', 'catssistant_household_items'])
+    // The household id is made on the first save of all; the order that matters is the other two.
+    expect(order.filter(k => k !== 'catssistant_household')).toEqual([
+      'catssistant_catalog_products',
+      'catssistant_household_items',
+    ])
     expect(store.getState().items.catalog.map(p => p.id)).toEqual(['p1'])
     expect(store.getState().items.items.map(i => i.id)).toEqual(['i1'])
   })

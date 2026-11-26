@@ -39,6 +39,7 @@ import { todayKey } from '@/lib/dateKeys'
 import { safeImageSrc } from '@/lib/safeUrl'
 import { migrateCat, StoredCollections } from '@/lib/storage'
 import { isTombstone, Tombstone } from '@/lib/tombstones'
+import { withoutHousehold } from '@/lib/household'
 
 export const BACKUP_APP = 'Catssistant'
 /**
@@ -89,18 +90,23 @@ const noun = (name: CollectionName, n: number) => (n === 1 ? NOUNS[name].one : N
  * Wraps the collections in the file's envelope. Photos travel inside their
  * cats — they are already downscaled JPEG data URLs (lib/photo.ts), so there is
  * nothing separate to bundle.
+ *
+ * Household ids stay behind (lib/household.ts): a backup is a file the owner
+ * may hand to someone, and it needs no identifier to be restored, since
+ * records match by their own ids.
  */
 export function buildBackup(collections: StoredCollections, now: Date = new Date()): BackupFile {
+  const strip = <T extends object>(list: T[]) => list.map(withoutHousehold) as T[]
   return {
     app: BACKUP_APP,
     schemaVersion: BACKUP_SCHEMA_VERSION,
     exportedAt: now.toISOString(),
     data: {
-      cats: collections.cats,
-      scheduleEvents: collections.scheduleEvents,
-      healthRecords: collections.healthRecords,
-      householdItems: collections.householdItems,
-      catalogProducts: collections.catalogProducts,
+      cats: strip(collections.cats),
+      scheduleEvents: strip(collections.scheduleEvents),
+      healthRecords: strip(collections.healthRecords),
+      householdItems: strip(collections.householdItems),
+      catalogProducts: strip(collections.catalogProducts),
     },
   }
 }
@@ -163,7 +169,9 @@ const RECORD_CHECKS: Record<CollectionName, (r: Fields) => boolean> = {
  * migration storage applies, so an old backup arrives in today's shape.
  */
 function cleanRecord(name: CollectionName, record: Fields): Fields {
-  const copy = { ...record }
+  // A record joins whichever household it is imported into, so a household
+  // id in the file is dropped rather than trusted (lib/household.ts).
+  const copy = withoutHousehold({ ...record }) as Fields
   // Label facts feed arithmetic, so a hand-edited or damaged file must not be
   // able to smuggle in a zero can weight or a string of calories.
   if (name === 'catalogProducts') return migrateProduct(copy as unknown as CatalogProduct) as unknown as Fields
@@ -322,11 +330,14 @@ export function importedWins(device: Timed, imported: Timed): boolean {
 /**
  * JSON with object keys sorted, so two records with the same content compare
  * equal however their keys happened to be ordered. Undefined fields drop out,
- * as they do when stored.
+ * as they do when stored. The household id is left out too: files never carry
+ * one, so a record would otherwise look changed against its own backup.
  */
 function canonical(value: unknown): string {
-  return JSON.stringify(value, (_key, v: unknown) =>
-    isObject(v)
+  return JSON.stringify(value, (key, v: unknown) =>
+    key === 'householdId'
+      ? undefined
+      : isObject(v)
       ? Object.fromEntries(
           Object.keys(v)
             .sort()

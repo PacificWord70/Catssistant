@@ -5,11 +5,11 @@ import { CatalogProduct, HouseholdItem } from '@/types/item'
 import { HEALTH_KEY } from '@/lib/healthStorage'
 import { CATALOG_KEY, ITEMS_KEY } from '@/lib/itemStorage'
 import { migrateProduct } from '@/lib/foodFacts'
+import { forSave } from '@/lib/household'
 import { buryById, isTombstone, live, Stored, tombstoneFor } from '@/lib/tombstones'
 import {
   readList,
   readListForWrite,
-  stamped,
   StorageWriteError,
   upsertById,
   writeList,
@@ -59,7 +59,7 @@ export function getCatById(id: string): Cat | undefined {
  * lib/storageSafety.ts.
  */
 export function saveCat(cat: Cat): Cat {
-  const saved = stamped(cat)
+  const saved = forSave(cat)
   const cats = readListForWrite<Stored<Cat>>(STORAGE_KEY).map(migrateStoredCat)
   writeList(STORAGE_KEY, upsertById(cats, saved))
   return saved
@@ -112,7 +112,7 @@ export function deleteCat(id: string, now: Date = new Date()): CatDeletion {
     }
     // Stamped because it did change: otherwise a backup taken before the
     // delete would tie with it, and the import would put the cat's id back.
-    const updated = stamped({ ...e, catIds }, now)
+    const updated = forSave({ ...e, catIds }, now)
     updatedEvents.push(updated)
     return updated
   })
@@ -127,7 +127,7 @@ export function deleteCat(id: string, now: Date = new Date()): CatDeletion {
   const updatedItems: HouseholdItem[] = []
   const nextItems = items.map(i => {
     if (isTombstone(i) || !i.catIds.includes(id)) return i
-    const updated = stamped({ ...i, catIds: i.catIds.filter(c => c !== id) }, now)
+    const updated = forSave({ ...i, catIds: i.catIds.filter(c => c !== id) }, now)
     updatedItems.push(updated)
     return updated
   })
@@ -145,7 +145,7 @@ export function getScheduleEvents(): ScheduleEvent[] {
 
 /** Returns the event as stored, with `updatedAt` stamped — dispatch that one. */
 export function saveScheduleEvent(event: ScheduleEvent): ScheduleEvent {
-  const saved = stamped(event)
+  const saved = forSave(event)
   writeList(SCHEDULE_KEY, upsertById(readListForWrite<Stored<ScheduleEvent>>(SCHEDULE_KEY), saved))
   return saved
 }

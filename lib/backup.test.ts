@@ -27,6 +27,7 @@ import {
   saveCatalogProduct,
   saveHouseholdItem,
 } from '@/lib/itemStorage'
+import { withoutHousehold } from '@/lib/household'
 import { Cat } from '@/types/cat'
 import { HealthRecord } from '@/types/healthRecord'
 import { CatalogProduct, HouseholdItem } from '@/types/item'
@@ -492,11 +493,14 @@ describe('export then import through storage', () => {
     localStorage.clear()
 
     importText(text)
-    expect(getCats()).toEqual(original.cats)
-    expect(getScheduleEvents()).toEqual(original.scheduleEvents)
-    expect(getHealthRecords()).toEqual(original.healthRecords)
-    expect(getCatalogProducts()).toEqual(original.catalogProducts)
-    expect(getHouseholdItems()).toEqual(original.householdItems)
+    // Restored exactly, except for the household id, which a backup never
+    // carries: the records join this browser's household instead.
+    const strip = <T extends object>(list: T[]) => list.map(withoutHousehold)
+    expect(getCats()).toEqual(strip(original.cats))
+    expect(getScheduleEvents()).toEqual(strip(original.scheduleEvents))
+    expect(getHealthRecords()).toEqual(strip(original.healthRecords))
+    expect(getCatalogProducts()).toEqual(strip(original.catalogProducts))
+    expect(getHouseholdItems()).toEqual(strip(original.householdItems))
   })
 
   it('an edit made after the backup survives importing it', () => {

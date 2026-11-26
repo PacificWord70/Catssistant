@@ -1,5 +1,6 @@
 import { HealthRecord } from '@/types/healthRecord'
-import { readList, readListForWrite, stamped, upsertById, writeList } from '@/lib/storageSafety'
+import { readList, readListForWrite, upsertById, writeList } from '@/lib/storageSafety'
+import { forSave } from '@/lib/household'
 import { buryById, live, Stored } from '@/lib/tombstones'
 
 /** Exported for `deleteCat` in lib/storage.ts, which clears a cat's readings along with it. */
@@ -22,7 +23,7 @@ export function getHealthRecordsForCat(catId: string): HealthRecord[] {
 
 /** Returns the record as stored, with `updatedAt` stamped — dispatch that one. */
 export function saveHealthRecord(record: HealthRecord): HealthRecord {
-  const saved = stamped(record)
+  const saved = forSave(record)
   writeList(HEALTH_KEY, upsertById(readListForWrite<Stored<HealthRecord>>(HEALTH_KEY), saved))
   return saved
 }

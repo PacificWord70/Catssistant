@@ -21,4 +21,6 @@ export interface HealthRecord {
   createdAt: string
   /** Last saved, ISO timestamp. Absent on older records; see Cat.updatedAt. */
   updatedAt?: string
+  /** Stamped on save; absent means this browser's household. See lib/household.ts. */
+  householdId?: string
 }
