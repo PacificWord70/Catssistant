@@ -23,8 +23,9 @@ See: .planning/PROJECT.md (updated 2026-11-17)
 Phase: 5 of 5 — all delivered through quick tasks
 Plan: n/a
 Status: Milestone complete; next work is unplanned (see ROADMAP.md "Next")
-Last activity: 2026-11-25 — Accounts and a backend planned in
-research/ACCOUNTS.md; the vendor is the team's decision
+Last activity: 2026-11-26 — Accounts Stage 1 done: async storage behind
+lib/householdStore.ts, deletions kept as tombstones (backup schema 2), a
+household id on every record
 
 Progress: [██████████] 100%
 
@@ -112,9 +113,9 @@ Elsewhere:
 
 - CI now checks lint, typecheck, tests and the build on every push to main.
   `npm run build` passes locally as of 2026-10-26 (Next 16.4.3).
-- Accounts and the shared catalog are blocked on the team's backend vendor
-  decision (see research/ACCOUNTS.md, "Decisions for the team"). Stage 1 of
-  that plan does not need it.
+- Accounts and the shared catalog are blocked on the backend vendor decision
+  (see research/ACCOUNTS.md, "Decisions for the team"). Stage 1 of that plan
+  is done; Stage 2 starts once a vendor is chosen.
 
 Resolved 2026-11-17, kept for the record:
 
@@ -141,6 +142,7 @@ Resolved 2026-11-17, kept for the record:
 | 261117-jar | Roadmap, requirements and project reconciled with what has shipped: Health, My Items and the example household recorded as phases 3–5 with retroactive requirements; v2 adds the shared catalog and care actuals; stale blockers resolved. | 2026-11-17 | (docs only, this commit) | [261117-jar-reconcile-roadmap-with-what-is-built](./quick/261117-jar-reconcile-roadmap-with-what-is-built/) |
 | 261119-jn9 | Food chart fixes ahead of the shared catalog: a cat left off a food chart links to the fix (the food's label on My Items, or the feeding on Schedule); charts where no cat converts still show; My Items marks foods missing label facts. | 2026-11-20 | de1e9f7 | [261119-jn9-food-chart-fixes-ahead-of-the-shared-catalog](./quick/261119-jn9-food-chart-fixes-ahead-of-the-shared-catalog/) |
 | 261125-jrx | Accounts and backend planned without choosing a vendor (`research/ACCOUNTS.md`): the storage seam, vendor-neutral changes, privacy rules, decisions for the team, three stages. | 2026-11-25 | (docs only, this commit) | [261125-jrx-plan-accounts-and-a-backend](./quick/261125-jrx-plan-accounts-and-a-backend/) |
+| 261125-ki7 | Accounts Stage 1, vendor-neutral: storage made asynchronous behind lib/householdStore.ts (forms await, Save disables while saving); deletions kept as tombstones with no content, backup schema 2 merging deletes both ways; a household id stamped on save and never exported. | 2026-11-26 | 5b7d8bb | [261125-ki7-accounts-stage-1-groundwork](./quick/261125-ki7-accounts-stage-1-groundwork/) |
 
 ## Deferred Items
 
@@ -152,6 +154,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-11-25
-Stopped at: Accounts planned; next is the team's vendor decision, and Stage 1 (async storage adapter, tombstones, household id) can start before it
+Last session: 2026-11-26
+Stopped at: Accounts Stage 1 done; next is the vendor decision, then Stage 2 (auth, the server store, first sign-in merge)
 Resume file: None

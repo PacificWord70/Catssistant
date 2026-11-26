@@ -35,7 +35,8 @@ maintainer for a copy if you do not have one.
 - Animation: framer-motion (see `components/motion/`)
 - State: Redux Toolkit (`store/`) — three slices, `cats` / `schedule` / `items`,
   provided by `store/StoreProvider` in the root layout
-- Persistence: localStorage via `lib/storage.ts` — backend vendor still undecided
+- Persistence: localStorage, reached through the async `lib/householdStore.ts`
+  interface — a server store can be added beside it; backend vendor still undecided
 - Tests: Vitest — `npm test`, config in `vitest.config.mts`
 - Formatting: Prettier (`.prettierrc.json`) — `npm run format`
 - Run dev server: `npm run dev` → http://localhost:3000
@@ -165,9 +166,12 @@ Catssistant/
 │   ├── CatssistantLogo.tsx     # Logo component
 │   └── motion/                 # Reveal, Parallax, HoverLift (framer-motion)
 ├── lib/
+│   ├── householdStore.ts       # Async storage interface; local store today, server later
 │   ├── storage.ts              # Cats + schedule events in localStorage, plus migrations
 │   ├── itemStorage.ts          # Household items
 │   ├── healthStorage.ts        # Health records
+│   ├── tombstones.ts           # What a deleted record leaves: id and times only
+│   ├── household.ts            # Household id stamped on save, never exported
 │   ├── storageSafety.ts        # Shared read/write — unreadable data, quota errors
 │   ├── useHydrated.ts          # False during hydration — pages under Suspense need it
 │   ├── breeds.ts               # BREEDS array
@@ -207,12 +211,16 @@ Catssistant/
 ## Coding Conventions
 - Pages using hooks or router must have `'use client'` at the top
 - localStorage access only in client components or `lib/storage.ts` (guarded by `typeof window === 'undefined'`)
-- Data mutations go through `lib/storage.ts` — never write localStorage directly in components
+- Data mutations go through the thunks in `store/`, which call `householdStore()`
+  (`lib/householdStore.ts`) — never write localStorage directly in components.
+  Storage is asynchronous: thunks await the store and dispatch only what came
+  back; pages await the dispatch; forms await `onSave` and disable Save while it
+  runs
 - Tooltips that could be clipped by `overflow-hidden` parents must use `createPortal` to render into `document.body`
 - Do not add packages/dependencies without discussing with the team first
-- Storage writes throw `StorageWriteError` (`lib/storageSafety.ts`) with a
-  message written for the owner. Forms catch it and show `error.message`
-  inline; never swallow it. A read that can't be parsed is backed up and never
+- Storage writes fail with `StorageWriteError` (`lib/storageSafety.ts`) — a
+  rejection, through the store — with a message written for the owner. Forms
+  catch it and show `error.message` inline; never swallow it. A read that can't be parsed is backed up and never
   treated as empty — "couldn't read" must not become "overwrite with nothing"
 - Dates are local `YYYY-MM-DD` keys from `lib/dateKeys.ts`. Never
   `toISOString().slice(0, 10)` (tomorrow in a US evening) or
@@ -225,7 +233,13 @@ Catssistant/
   functions, which return the stamped record for the thunk to dispatch. Old
   records may lack it; compare with `updatedAt ?? createdAt`. Backup merges
   depend on this, so never bypass the save functions
-- New collections must be added to `lib/backup.ts`, or backups silently drop them
+- Saves also stamp `householdId` (`lib/household.ts`): random, a label only,
+  never a credential, never in a URL, stripped from backups on export and import
+- Deleting leaves a tombstone (`lib/tombstones.ts`) — id and times, no content —
+  so merges know a record was deleted. Reads for display filter them out with
+  `live()`; reads for backup keep them (backup schema version 2)
+- New collections must be added to `lib/backup.ts` and `lib/householdStore.ts`,
+  or backups silently drop them
 - A feeding is stored exactly as the owner wrote it (cans, cups, g, oz, tbsp)
   and points at a product. Conversion to grams, cups or calories happens only
   at chart time from the product's label facts (`lib/foodConversion.ts`), and

@@ -50,9 +50,9 @@ catalog that only a server can hold.
    the shape `.planning/research/ARCHITECTURE.md` already recommended.
 3. **Deletes become tombstones.** Newest-wins sync cannot tell "deleted on
    the phone" from "not on the phone yet", so a delete must be a record:
-   `deletedAt` set, everything else kept, filtered out of every read. Without
-   it, a cat deleted on one device comes back from the other. Backups carry
-   tombstones too, which is backup schema version 2.
+   the id and its times with `deletedAt` set, the content dropped, filtered
+   out of every read. Without it, a cat deleted on one device comes back from
+   the other. Backups carry tombstones too, which is backup schema version 2.
 4. **The server stamps time.** Two devices' clocks disagree; `updatedAt`
    from the server is the one sync compares. The client keeps stamping
    locally for the offline and local cases.
@@ -106,15 +106,21 @@ These block Stage 2. Each has a recommendation; none is decided.
 
 ## Stages
 
-**Stage 1 — vendor-neutral groundwork (can start now)**
+**Stage 1 — vendor-neutral groundwork (done 2026-11-26)**
 
 1. Async storage behind an adapter interface; local adapter only. Thunks and
-   forms await. No visible change.
+   forms await. No visible change. — `lib/householdStore.ts`; Save buttons
+   disable while a save is in progress.
 2. Tombstones: `deletedAt` on every collection, filtered on read, carried by
    backup schema v2 (v1 files still import). Cat deletion cascades as
-   tombstones; household items drop the deleted cat's id too.
-3. `householdId` on every record, defaulting to the one local household.
-4. Tests for each, beside the code as now.
+   tombstones; household items drop the deleted cat's id too. —
+   `lib/tombstones.ts`. A tombstone keeps only the id and its times. An import
+   now keeps a record deleted here more recently than the backup's copy, and
+   removes one the backup deleted more recently, saying so first.
+3. `householdId` on every record, defaulting to the one local household. —
+   `lib/household.ts`: random, made on first save, stamped by every save, left
+   out of backups and stripped from imports, ignored when comparing records.
+4. Tests for each, beside the code as now. — 612 tests.
 
 **Stage 2 — after the vendor decision**
 

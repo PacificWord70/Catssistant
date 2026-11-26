@@ -155,8 +155,8 @@ None is planned yet; each needs a phase plan before work starts.
    `.planning/research/ACCOUNTS.md` (2026-11-25): the storage seam, the
    privacy rules any vendor must meet, the decisions for the team, and three
    stages. Stage 1 (async storage behind an adapter, tombstone deletes, a
-   household id on every record) is vendor-neutral and can start now; Stage 2
-   waits on the team's vendor decision.
+   household id on every record) is done (2026-11-26, quick task
+   261125-ki7). Stage 2 waits on the vendor decision.
 2. **Shared product catalog** (CATALOG-01, CATALOG-02) — one catalog of foods
    and their label facts for every household, with owner-added products
    reviewed before they join. Depends on 1.
