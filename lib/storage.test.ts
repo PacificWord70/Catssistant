@@ -518,7 +518,7 @@ describe('readAllCollections / writeAllCollections', () => {
     localStorage.setItem(KEY, JSON.stringify([{ ...cat(), color: 'Tabby' }]))
     saveScheduleEvent(event())
     const all = readAllCollections()
-    expect(all.cats[0].pattern).toBe('Tabby')
+    expect((all.cats[0] as Cat).pattern).toBe('Tabby')
     expect(all.scheduleEvents).toHaveLength(1)
     expect(all).toMatchObject({ healthRecords: [], catalogProducts: [], householdItems: [] })
   })

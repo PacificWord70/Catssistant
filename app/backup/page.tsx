@@ -10,6 +10,7 @@ import { selectIsExample, selectIsExamplePreview } from '@/store/selectors'
 import {
   backupFileName,
   buildBackup,
+  COLLECTION_NAMES,
   describePlan,
   describeResult,
   MergePlan,
@@ -274,7 +275,13 @@ export default function BackupPage() {
                   </div>
                 ))}
               </div>
-              <p className="text-sm text-brand-brown/80 mb-5">Nothing will be deleted.</p>
+              {/* Only a deletion the backup itself records can remove anything;
+                  the summary above lists each one when there are any. */}
+              <p className="text-sm text-brand-brown/80 mb-5">
+                {COLLECTION_NAMES.some(n => pending.plan.counts[n].removed > 0)
+                  ? 'Only the records listed as deleted in the backup will be removed. Nothing else will be.'
+                  : 'Nothing will be deleted.'}
+              </p>
               <div className="flex gap-3">
                 <button type="button" onClick={handleConfirm} disabled={restoring} className={`flex-1 ${PRIMARY_BTN} disabled:opacity-60`}>
                   {restoring ? 'Restoring…' : 'Restore'}

@@ -113,7 +113,7 @@ describe('buildBackup', () => {
   it('keeps a cat’s photo inside the cat', () => {
     const photo = 'data:image/jpeg;base64,/9j/AAAA'
     const backup = buildBackup({ ...empty(), cats: [cat({ photoUrl: photo })] })
-    expect(backup.data.cats[0].photoUrl).toBe(photo)
+    expect((backup.data.cats[0] as Cat).photoUrl).toBe(photo)
   })
 })
 
@@ -150,7 +150,7 @@ describe('parseBackup', () => {
     ))
   it('rejects a bare array', () => rejects('[]', /isn’t a Catssistant backup/))
   it('rejects a newer schema version with its own message', () =>
-    rejects(JSON.stringify({ ...buildBackup(full()), schemaVersion: 2 }), /newer version/))
+    rejects(JSON.stringify({ ...buildBackup(full()), schemaVersion: 3 }), /newer version/))
   it.each([0, '1', null, undefined, 1.5])('rejects schema version %s', version =>
     rejects(
       JSON.stringify({ ...buildBackup(full()), schemaVersion: version }),
@@ -217,7 +217,7 @@ describe('parseBackup', () => {
   it('keeps a safe photo as it was', () => {
     const photo = 'data:image/jpeg;base64,/9j/AAAA'
     const parsed = parseBackup(fileFor({ ...empty(), cats: [cat({ photoUrl: photo })] }))
-    expect(parsed.cats[0].photoUrl).toBe(photo)
+    expect((parsed.cats[0] as Cat).photoUrl).toBe(photo)
   })
 
   it('ignores keys it does not know, at the top and inside data', () => {
@@ -239,8 +239,8 @@ describe('parseBackup', () => {
   it('brings an old-shaped cat up to date, as reading storage does', () => {
     const data = { ...full(), cats: [{ ...cat(), color: 'Tabby' }] }
     const parsed = parseBackup(JSON.stringify({ app: 'Catssistant', schemaVersion: 1, data }))
-    expect(parsed.cats[0].pattern).toBe('Tabby')
-    expect(parsed.cats[0].color).toBeUndefined()
+    expect((parsed.cats[0] as Cat).pattern).toBe('Tabby')
+    expect((parsed.cats[0] as Cat).color).toBeUndefined()
   })
 })
 
@@ -298,6 +298,8 @@ describe('planMerge', () => {
       unchanged: 1,
       keptNewer: 0,
       keptOnlyHere: 0,
+      removed: 0,
+      keptDeleted: 0,
     })
     for (const name of Object.keys(device) as (keyof StoredCollections)[]) {
       expect(plan.next[name]).toBe(device[name])
@@ -340,19 +342,19 @@ describe('planMerge', () => {
   it('on a tie, the file wins', () => {
     const device = { ...empty(), cats: [cat({ name: 'Here', updatedAt: T2 })] }
     const imported = { ...empty(), cats: [cat({ name: 'File', updatedAt: T2 })] }
-    expect(planMerge(device, imported).next.cats[0].name).toBe('File')
+    expect((planMerge(device, imported).next.cats[0] as Cat).name).toBe('File')
   })
 
   it('records with no updatedAt compare by createdAt, so an edit since beats them', () => {
     const device = { ...empty(), cats: [cat({ name: 'Edited', updatedAt: T2 })] }
     const imported = { ...empty(), cats: [cat({ name: 'Original' })] } // createdAt T1, no updatedAt
-    expect(planMerge(device, imported).next.cats[0].name).toBe('Edited')
+    expect((planMerge(device, imported).next.cats[0] as Cat).name).toBe('Edited')
   })
 
   it('with no usable time on either side, the file wins', () => {
     const device = { ...empty(), cats: [cat({ name: 'Here', createdAt: '' })] }
     const imported = { ...empty(), cats: [cat({ name: 'File', createdAt: '' })] }
-    expect(planMerge(device, imported).next.cats[0].name).toBe('File')
+    expect((planMerge(device, imported).next.cats[0] as Cat).name).toBe('File')
   })
 
   it('never duplicates or drops a record, whatever the mix', () => {
@@ -378,6 +380,8 @@ describe('planMerge', () => {
       unchanged: 0,
       keptNewer: 1,
       keptOnlyHere: 1,
+      removed: 0,
+      keptDeleted: 0,
     })
   })
 
@@ -536,7 +540,7 @@ describe('label facts on import', () => {
   it('cleans a product\u2019s label facts rather than refusing the file or trusting them', () => {
     const dirty = { ...product(), food: { gramsPerCan: 0, gramsPerCup: '110', kcal: { amount: 180, per: 'can' } } }
     const parsed = parseBackup(fileFor({ ...empty(), catalogProducts: [dirty as unknown as CatalogProduct] }))
-    expect(parsed.catalogProducts[0].food).toEqual({ kcal: { amount: 180, per: 'can' } })
+    expect((parsed.catalogProducts[0] as CatalogProduct).food).toEqual({ kcal: { amount: 180, per: 'can' } })
   })
 
   it('drops the facts entirely when none survive', () => {

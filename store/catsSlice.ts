@@ -10,7 +10,7 @@ import {
   refuseWhileExample,
 } from '@/store/exampleSlice'
 import { healthRecordDeleted, healthRecordsLoaded } from '@/store/healthSlice'
-import { itemsLoaded } from '@/store/itemsSlice'
+import { householdItemSaved, itemsLoaded } from '@/store/itemsSlice'
 import {
   scheduleEventDeleted,
   scheduleEventSaved,
@@ -217,11 +217,13 @@ export function persistCat(cat: Cat) {
 export function removeCat(id: string) {
   return async (dispatch: AppDispatch, getState: () => RootState) => {
     refuseWhileExample(getState)
-    const { updatedEvents, deletedEventIds, deletedHealthRecordIds } = await householdStore().cats.remove(id)
+    const { updatedEvents, deletedEventIds, deletedHealthRecordIds, updatedItems } =
+      await householdStore().cats.remove(id)
     dispatch(catDeleted(id))
     for (const event of updatedEvents) dispatch(scheduleEventSaved(event))
     for (const eventId of deletedEventIds) dispatch(scheduleEventDeleted(eventId))
     for (const recordId of deletedHealthRecordIds) dispatch(healthRecordDeleted(recordId))
+    for (const item of updatedItems) dispatch(householdItemSaved(item))
     if (getState().cats.items.length === 0) await dispatch(loadHousehold())
   }
 }

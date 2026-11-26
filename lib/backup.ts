@@ -16,9 +16,18 @@
  *   or neither has a usable one, the file wins — importing is an explicit ask
  *   to use what is in it.
  *
- * So an import can never duplicate a record or delete one. The one thing it can
- * do that may surprise is bring back a cat deleted since the backup was made:
- * from the file's point of view that cat is simply "only in the file".
+ * Deletions take part in the same rule, because a deleted record leaves a
+ * tombstone (lib/tombstones.ts) with the time it was deleted:
+ *
+ * - deleted here more recently than the file's copy changed: it stays deleted,
+ *   so an old backup no longer brings back a cat deleted since it was made;
+ * - deleted in the file more recently than this device's copy changed: it is
+ *   removed here, and the summary says so before anything is written.
+ *
+ * So an import can never duplicate a record, and it only removes one that the
+ * backup itself records as deleted. Backups made before tombstones (schema
+ * version 1) carry no deletions, so importing one can still bring back a cat
+ * deleted since — from that file's point of view, it is simply "only here".
  */
 
 import { Cat } from '@/types/cat'
@@ -29,14 +38,21 @@ import { ScheduleEvent } from '@/types/scheduleEvent'
 import { todayKey } from '@/lib/dateKeys'
 import { safeImageSrc } from '@/lib/safeUrl'
 import { migrateCat, StoredCollections } from '@/lib/storage'
+import { isTombstone, Tombstone } from '@/lib/tombstones'
 
 export const BACKUP_APP = 'Catssistant'
 /**
  * Bump when the file's shape changes in a way an older reader would get wrong,
  * and teach `parseBackup` to read the old number too. A file with a higher
  * number than this is refused rather than half-understood.
+ *
+ * 2: lists carry tombstones for deleted records. An older reader would have
+ * taken one for a damaged record and refused the file, so the number moved.
  */
-export const BACKUP_SCHEMA_VERSION = 1
+export const BACKUP_SCHEMA_VERSION = 2
+
+/** Every version `parseBackup` can read. Version 1 is version 2 without tombstones. */
+const READABLE_VERSIONS: number[] = [1, 2]
 
 export interface BackupFile {
   app: typeof BACKUP_APP
@@ -157,6 +173,26 @@ function cleanRecord(name: CollectionName, record: Fields): Fields {
   return migrateCat(copy as unknown as Cat) as unknown as Fields
 }
 
+/**
+ * A tombstone from a file, rebuilt from its four fields alone, so a hand-edited
+ * file cannot hide a record's content inside something that looks deleted.
+ */
+function readTombstone(name: CollectionName, record: Tombstone, index: number, seen: Set<string>): Fields {
+  const { id, createdAt, updatedAt, deletedAt } = record
+  if (![id, createdAt, updatedAt, deletedAt].every(isString) || id === '') {
+    throw new BackupFileError(
+      `${NOUNS[name].title} entry ${index + 1} in this backup is missing details it needs, so the file may be damaged. Nothing was imported.`,
+    )
+  }
+  if (seen.has(id)) {
+    throw new BackupFileError(
+      `This backup lists the same ${NOUNS[name].one} twice, so the file may be damaged. Nothing was imported.`,
+    )
+  }
+  seen.add(id)
+  return { id, createdAt, updatedAt, deletedAt }
+}
+
 function readCollection(name: CollectionName, value: unknown): Fields[] {
   if (!Array.isArray(value)) {
     throw new BackupFileError(
@@ -165,6 +201,7 @@ function readCollection(name: CollectionName, value: unknown): Fields[] {
   }
   const seen = new Set<string>()
   return value.map((record: unknown, index) => {
+    if (isTombstone(record)) return readTombstone(name, record, index, seen)
     const valid =
       isObject(record) &&
       isString(record.id) &&
@@ -213,7 +250,7 @@ export function parseBackup(text: string): StoredCollections {
       'This backup was made by a newer version of Catssistant, so this version can’t read it safely. Nothing was imported.',
     )
   }
-  if (version !== BACKUP_SCHEMA_VERSION) {
+  if (typeof version !== 'number' || !READABLE_VERSIONS.includes(version)) {
     throw new BackupFileError(
       'This backup’s format isn’t one Catssistant recognises. Nothing was imported.',
     )
@@ -224,20 +261,23 @@ export function parseBackup(text: string): StoredCollections {
 
   const data = parsed.data
   return {
-    cats: readCollection('cats', data.cats) as unknown as Cat[],
+    cats: readCollection('cats', data.cats) as unknown as StoredCollections['cats'],
     scheduleEvents: readCollection(
       'scheduleEvents',
       data.scheduleEvents,
-    ) as unknown as ScheduleEvent[],
-    healthRecords: readCollection('healthRecords', data.healthRecords) as unknown as HealthRecord[],
+    ) as unknown as StoredCollections['scheduleEvents'],
+    healthRecords: readCollection(
+      'healthRecords',
+      data.healthRecords,
+    ) as unknown as StoredCollections['healthRecords'],
     catalogProducts: readCollection(
       'catalogProducts',
       data.catalogProducts,
-    ) as unknown as CatalogProduct[],
+    ) as unknown as StoredCollections['catalogProducts'],
     householdItems: readCollection(
       'householdItems',
       data.householdItems,
-    ) as unknown as HouseholdItem[],
+    ) as unknown as StoredCollections['householdItems'],
   }
 }
 
@@ -307,6 +347,10 @@ export interface CollectionCounts {
   keptNewer: number
   /** Only on this device — stays. */
   keptOnlyHere: number
+  /** Deleted in the file more recently than this device's copy changed — will be removed here. */
+  removed: number
+  /** Deleted here more recently than the file's copy changed — stays deleted. */
+  keptDeleted: number
 }
 
 export interface MergePlan {
@@ -317,6 +361,13 @@ export interface MergePlan {
   hasChanges: boolean
 }
 
+/**
+ * Merges one collection. Tombstones are counted only where the owner would
+ * notice: a record that will disappear, or one that stays deleted when the
+ * file would have brought it back. Tombstones on both sides, or for records
+ * this device never had, change nothing anyone can see and are carried along
+ * without a count.
+ */
 function mergeCollection<T extends Timed>(device: T[], imported: T[]) {
   const fromFile = new Map(imported.map(r => [r.id, r]))
   const counts: CollectionCounts = {
@@ -325,21 +376,47 @@ function mergeCollection<T extends Timed>(device: T[], imported: T[]) {
     unchanged: 0,
     keptNewer: 0,
     keptOnlyHere: 0,
+    removed: 0,
+    keptDeleted: 0,
+  }
+  let changed = false
+  const take = (r: T) => {
+    changed = true
+    return r
   }
 
   const merged = device.map(mine => {
     const theirs = fromFile.get(mine.id)
     if (!theirs) {
-      counts.keptOnlyHere++
+      if (!isTombstone(mine)) counts.keptOnlyHere++
       return mine
     }
     if (canonical(mine) === canonical(theirs)) {
-      counts.unchanged++
+      if (!isTombstone(mine)) counts.unchanged++
       return mine
     }
-    if (importedWins(mine, theirs)) {
+    const fileWins = importedWins(mine, theirs)
+    if (isTombstone(mine)) {
+      if (isTombstone(theirs)) return fileWins ? take(theirs) : mine
+      // Changed in the file after it was deleted here, so it comes back.
+      if (fileWins) {
+        counts.added++
+        return take(theirs)
+      }
+      counts.keptDeleted++
+      return mine
+    }
+    if (isTombstone(theirs)) {
+      if (fileWins) {
+        counts.removed++
+        return take(theirs)
+      }
+      counts.keptNewer++
+      return mine
+    }
+    if (fileWins) {
       counts.updated++
-      return theirs
+      return take(theirs)
     }
     counts.keptNewer++
     return mine
@@ -347,11 +424,12 @@ function mergeCollection<T extends Timed>(device: T[], imported: T[]) {
 
   const onDevice = new Set(device.map(r => r.id))
   const additions = imported.filter(r => !onDevice.has(r.id))
-  counts.added = additions.length
+  counts.added += additions.filter(r => !isTombstone(r)).length
+  if (additions.length) changed = true
 
   // Returning the original array when nothing changed lets writeAllCollections
   // skip that key entirely.
-  const list = counts.added || counts.updated ? [...merged, ...additions] : device
+  const list = changed ? [...merged, ...additions] : device
   return { list, counts }
 }
 
@@ -383,7 +461,9 @@ export function planMerge(device: StoredCollections, imported: StoredCollections
       householdItems: householdItems.list,
     },
     counts,
-    hasChanges: COLLECTION_NAMES.some(n => counts[n].added > 0 || counts[n].updated > 0),
+    hasChanges: COLLECTION_NAMES.some(
+      n => counts[n].added > 0 || counts[n].updated > 0 || counts[n].removed > 0,
+    ),
   }
 }
 
@@ -400,6 +480,16 @@ export function describePlan(plan: MergePlan): { title: string; lines: string[] 
     if (c.updated) {
       lines.push(
         `${c.updated} ${noun(name, c.updated)} will be updated to the backup’s more recent version`,
+      )
+    }
+    if (c.removed) {
+      lines.push(
+        `${c.removed} ${noun(name, c.removed)} ${c.removed === 1 ? 'was' : 'were'} deleted in the backup after this device’s copy last changed, and will be removed here`,
+      )
+    }
+    if (c.keptDeleted) {
+      lines.push(
+        `${c.keptDeleted} ${noun(name, c.keptDeleted)} deleted here more recently will stay deleted`,
       )
     }
     if (c.keptNewer) {
@@ -429,9 +519,13 @@ export function describeResult(plan: MergePlan): string {
   const updated = COLLECTION_NAMES.filter(n => plan.counts[n].updated).map(
     n => `${plan.counts[n].updated} ${noun(n, plan.counts[n].updated)}`,
   )
+  const removed = COLLECTION_NAMES.filter(n => plan.counts[n].removed).map(
+    n => `${plan.counts[n].removed} ${noun(n, plan.counts[n].removed)}`,
+  )
   const parts: string[] = []
   if (added.length) parts.push(`added ${joinList(added)}`)
   if (updated.length) parts.push(`updated ${joinList(updated)}`)
+  if (removed.length) parts.push(`removed ${joinList(removed)}`)
   if (!parts.length)
     return 'Everything in that backup was already here, so nothing needed to change.'
   const sentence = parts.join(' and ')

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { isTombstone } from '@/lib/tombstones'
 import { configureStore } from '@reduxjs/toolkit'
 import catsReducer, {
   endExamplePreview,
@@ -171,7 +172,10 @@ describe('the example household', () => {
     await store.dispatch(removeCat('real-1'))
     expect(selectIsExample(store.getState())).toBe(true)
     expect(store.getState().cats.items).toHaveLength(6)
-    expect(readAllCollections().cats).toEqual([])
+    // Only the tombstone is left: no live cat, and nothing of the cat but its id.
+    const stored = readAllCollections().cats
+    expect(stored.every(isTombstone)).toBe(true)
+    expect(JSON.stringify(stored)).not.toContain('"name"')
   })
 
   it('stays while other real cats remain', async () => {

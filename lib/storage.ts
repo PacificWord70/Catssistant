@@ -5,6 +5,7 @@ import { CatalogProduct, HouseholdItem } from '@/types/item'
 import { HEALTH_KEY } from '@/lib/healthStorage'
 import { CATALOG_KEY, ITEMS_KEY } from '@/lib/itemStorage'
 import { migrateProduct } from '@/lib/foodFacts'
+import { buryById, isTombstone, live, Stored, tombstoneFor } from '@/lib/tombstones'
 import {
   readList,
   readListForWrite,
@@ -42,8 +43,11 @@ export function migrateCat(stored: Cat): Cat {
 }
 
 export function getCats(): Cat[] {
-  return readList<Cat>(STORAGE_KEY).map(migrateCat)
+  return live(readList<Stored<Cat>>(STORAGE_KEY)).map(migrateCat)
 }
+
+/** The migration for a stored entry, leaving a tombstone as it is. */
+const migrateStoredCat = (r: Stored<Cat>): Stored<Cat> => (isTombstone(r) ? r : migrateCat(r))
 
 export function getCatById(id: string): Cat | undefined {
   return getCats().find(c => c.id === id)
@@ -56,7 +60,7 @@ export function getCatById(id: string): Cat | undefined {
  */
 export function saveCat(cat: Cat): Cat {
   const saved = stamped(cat)
-  const cats = readListForWrite<Cat>(STORAGE_KEY).map(migrateCat)
+  const cats = readListForWrite<Stored<Cat>>(STORAGE_KEY).map(migrateStoredCat)
   writeList(STORAGE_KEY, upsertById(cats, saved))
   return saved
 }
@@ -68,6 +72,8 @@ export interface CatDeletion {
   /** Events that were only for this cat, now gone. */
   deletedEventIds: string[]
   deletedHealthRecordIds: string[]
+  /** Household items that listed this cat, now without it. */
+  updatedItems: HouseholdItem[]
 }
 
 /**
@@ -76,72 +82,93 @@ export interface CatDeletion {
  * A shared event (breakfast for two cats) keeps going for the cat that is
  * left; an event with no cats remaining is deleted, since nothing would ever
  * show it again. Health records belong to exactly one cat, so they all go.
+ * Household items stay — the food is still in the cupboard — but stop
+ * listing the cat.
  *
- * All three collections are read before anything is written. An unreadable
+ * Every deletion leaves a tombstone (lib/tombstones.ts), and everything that
+ * changed is stamped, so a backup taken before the delete cannot bring the
+ * cat, its events or its readings back.
+ *
+ * All four collections are read before anything is written. An unreadable
  * one therefore stops the delete before it starts, rather than leaving the cat
  * gone and its events half-cleaned. The cat is written first after that: if a
  * later write did fail, the leftovers are orphans that nothing displays, which
  * is the same harmless state this used to leave behind every time.
  */
-export function deleteCat(id: string): CatDeletion {
-  const cats = readListForWrite<Cat>(STORAGE_KEY)
-  const events = readListForWrite<ScheduleEvent>(SCHEDULE_KEY)
-  const records = readListForWrite<HealthRecord>(HEALTH_KEY)
+export function deleteCat(id: string, now: Date = new Date()): CatDeletion {
+  const cats = readListForWrite<Stored<Cat>>(STORAGE_KEY)
+  const events = readListForWrite<Stored<ScheduleEvent>>(SCHEDULE_KEY)
+  const records = readListForWrite<Stored<HealthRecord>>(HEALTH_KEY)
+  const items = readListForWrite<Stored<HouseholdItem>>(ITEMS_KEY)
 
   const updatedEvents: ScheduleEvent[] = []
   const deletedEventIds: string[] = []
-  const keptEvents: ScheduleEvent[] = []
-  for (const e of events) {
-    if (!e.catIds.includes(id)) {
-      keptEvents.push(e)
-      continue
-    }
+  const nextEvents = events.map(e => {
+    if (isTombstone(e) || !e.catIds.includes(id)) return e
     const catIds = e.catIds.filter(c => c !== id)
     if (catIds.length === 0) {
       deletedEventIds.push(e.id)
-    } else {
-      // Stamped because it did change: otherwise a backup taken before the
-      // delete would tie with it, and the import would put the cat's id back.
-      const updated = stamped({ ...e, catIds })
-      updatedEvents.push(updated)
-      keptEvents.push(updated)
+      return tombstoneFor(e, now)
     }
-  }
-  const keptCats = cats.filter(c => c.id !== id)
-  const keptRecords = records.filter(r => r.catId !== id)
-  const deletedHealthRecordIds = records.filter(r => r.catId === id).map(r => r.id)
+    // Stamped because it did change: otherwise a backup taken before the
+    // delete would tie with it, and the import would put the cat's id back.
+    const updated = stamped({ ...e, catIds }, now)
+    updatedEvents.push(updated)
+    return updated
+  })
 
-  writeList(STORAGE_KEY, keptCats)
-  if (updatedEvents.length || deletedEventIds.length) writeList(SCHEDULE_KEY, keptEvents)
-  if (deletedHealthRecordIds.length) writeList(HEALTH_KEY, keptRecords)
-  return { updatedEvents, deletedEventIds, deletedHealthRecordIds }
+  const deletedHealthRecordIds: string[] = []
+  const nextRecords = records.map(r => {
+    if (isTombstone(r) || r.catId !== id) return r
+    deletedHealthRecordIds.push(r.id)
+    return tombstoneFor(r, now)
+  })
+
+  const updatedItems: HouseholdItem[] = []
+  const nextItems = items.map(i => {
+    if (isTombstone(i) || !i.catIds.includes(id)) return i
+    const updated = stamped({ ...i, catIds: i.catIds.filter(c => c !== id) }, now)
+    updatedItems.push(updated)
+    return updated
+  })
+
+  writeList(STORAGE_KEY, buryById(cats, id, now))
+  if (updatedEvents.length || deletedEventIds.length) writeList(SCHEDULE_KEY, nextEvents)
+  if (deletedHealthRecordIds.length) writeList(HEALTH_KEY, nextRecords)
+  if (updatedItems.length) writeList(ITEMS_KEY, nextItems)
+  return { updatedEvents, deletedEventIds, deletedHealthRecordIds, updatedItems }
 }
 
 export function getScheduleEvents(): ScheduleEvent[] {
-  return readList<ScheduleEvent>(SCHEDULE_KEY)
+  return live(readList<Stored<ScheduleEvent>>(SCHEDULE_KEY))
 }
 
 /** Returns the event as stored, with `updatedAt` stamped — dispatch that one. */
 export function saveScheduleEvent(event: ScheduleEvent): ScheduleEvent {
   const saved = stamped(event)
-  writeList(SCHEDULE_KEY, upsertById(readListForWrite<ScheduleEvent>(SCHEDULE_KEY), saved))
+  writeList(SCHEDULE_KEY, upsertById(readListForWrite<Stored<ScheduleEvent>>(SCHEDULE_KEY), saved))
   return saved
 }
 
 export function deleteScheduleEvent(id: string): void {
-  const remaining = readListForWrite<ScheduleEvent>(SCHEDULE_KEY).filter(e => e.id !== id)
-  writeList(SCHEDULE_KEY, remaining)
+  const events = readListForWrite<Stored<ScheduleEvent>>(SCHEDULE_KEY)
+  const next = buryById(events, id)
+  if (next !== events) writeList(SCHEDULE_KEY, next)
 }
 
 // ─── Every collection at once ─────────────────────────────────────────────────
 
-/** Everything the app persists, one array per localStorage key. */
+/**
+ * Everything the app persists, one array per localStorage key, tombstones
+ * included: backup and import are the readers that need deletions as well as
+ * records.
+ */
 export interface StoredCollections {
-  cats: Cat[]
-  scheduleEvents: ScheduleEvent[]
-  healthRecords: HealthRecord[]
-  catalogProducts: CatalogProduct[]
-  householdItems: HouseholdItem[]
+  cats: Stored<Cat>[]
+  scheduleEvents: Stored<ScheduleEvent>[]
+  healthRecords: Stored<HealthRecord>[]
+  catalogProducts: Stored<CatalogProduct>[]
+  householdItems: Stored<HouseholdItem>[]
 }
 
 /**
@@ -167,11 +194,13 @@ const COLLECTION_KEYS: [keyof StoredCollections, string][] = [
  */
 export function readAllCollections(): StoredCollections {
   return {
-    cats: readListForWrite<Cat>(STORAGE_KEY).map(migrateCat),
-    scheduleEvents: readListForWrite<ScheduleEvent>(SCHEDULE_KEY),
-    healthRecords: readListForWrite<HealthRecord>(HEALTH_KEY),
-    catalogProducts: readListForWrite<CatalogProduct>(CATALOG_KEY).map(migrateProduct),
-    householdItems: readListForWrite<HouseholdItem>(ITEMS_KEY),
+    cats: readListForWrite<Stored<Cat>>(STORAGE_KEY).map(migrateStoredCat),
+    scheduleEvents: readListForWrite<Stored<ScheduleEvent>>(SCHEDULE_KEY),
+    healthRecords: readListForWrite<Stored<HealthRecord>>(HEALTH_KEY),
+    catalogProducts: readListForWrite<Stored<CatalogProduct>>(CATALOG_KEY).map(p =>
+      isTombstone(p) ? p : migrateProduct(p),
+    ),
+    householdItems: readListForWrite<Stored<HouseholdItem>>(ITEMS_KEY),
   }
 }
 
